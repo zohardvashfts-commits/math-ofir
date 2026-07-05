@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>בונים עשרות</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #FEF6E4;
+      --white:  #FFFFFF;
+      --dark:   #1C1C2E;
+      --text:   #3A3A4A;
+      --muted:  #888899;
+      --orange: #F7882F;
+      --teal:   #2BBFBF;
+      --green:  #52C97E;
+      --red:    #F06292;
+      --yellow: #F9C937;
+      --purple: #9B84EC;
+      --shadow: 0 6px 30px rgba(0,0,0,0.08);
+      --font:   'Rubik', sans-serif;
+    }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 10% 20%, rgba(43,191,191,0.08) 0%, transparent 50%),
+        radial-gradient(circle at 90% 80%, rgba(247,136,47,0.07) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      min-height: 100vh;
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 60px;
+    }
+    .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 440px; }
+    .screen.active { display: flex; animation: fadeUp .3s ease both; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── START ── */
+    .s-icon { font-size: 3.8rem; margin-bottom: 14px; }
+    .s-title { font-size: 2.2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .s-title span { color: var(--teal); }
+    .s-sub { font-size: 1rem; color: var(--muted); text-align: center; margin-bottom: 26px; line-height: 1.6; }
+    .info-box { background: var(--white); border-radius: 18px; padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 28px; width: 100%; }
+    .info-box p { font-size: .95rem; line-height: 1.75; color: var(--text); margin-bottom: 6px; }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box strong { color: var(--teal); }
+    .start-btn { background: var(--teal); color: white; border: none; border-radius: 100px; padding: 15px 46px; font-family: var(--font); font-size: 1.15rem; font-weight: 800; cursor: pointer; box-shadow: 0 6px 24px rgba(43,191,191,.35); transition: transform .15s, box-shadow .15s; }
+    .start-btn:hover { transform: scale(1.05); }
+
+    /* ── GAME ── */
+    .g-header { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .g-round { font-size: .85rem; font-weight: 700; color: var(--muted); }
+    .g-num-label { font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .g-num { font-size: 3.2rem; font-weight: 900; color: var(--dark); text-align: center; line-height: 1; margin-bottom: 14px; }
+
+    /* game card */
+    .game-card {
+      background: var(--white);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* tens shelf */
+    .tens-shelf {
+      min-height: 92px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 2px dashed rgba(43,191,191,0.25);
+      background: rgba(43,191,191,0.04);
+    }
+    .shelf-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--teal);
+      letter-spacing: .05em;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      transform: rotate(180deg);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .shelf-circles { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; min-height: 68px; }
+    .shelf-placeholder {
+      width: 68px; height: 68px; border-radius: 50%;
+      border: 2.5px dashed rgba(43,191,191,0.3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 700; color: rgba(43,191,191,0.35);
+    }
+
+    /* play area */
+    .play-area-wrap { padding: 10px 12px 8px; }
+    .play-area {
+      position: relative;
+      width: 100%;
+      height: 240px;
+    }
+
+    /* unit circles */
+    .unit-circle {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(43,191,191,0.12);
+      border: 2.5px solid var(--teal);
+      cursor: pointer;
+      animation: uPop .25s cubic-bezier(.175,.885,.32,1.275) both;
+      transition: transform .12s ease, border-color .12s, background .12s, box-shadow .12s;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem; font-weight: 700; color: transparent;
+    }
+    .unit-circle:hover:not(.selected):not(.merging-out) {
+      transform: scale(1.18) !important;
+      border-color: var(--orange);
+      background: rgba(247,136,47,0.1);
+    }
+    .unit-circle.selected {
+      border-color: var(--orange);
+      background: rgba(247,136,47,0.22);
+      box-shadow: 0 0 0 3px rgba(247,136,47,0.18);
+      transform: scale(1.12);
+    }
+    .unit-circle.merging-out {
+      animation: mergeOut .42s ease forwards !important;
+      pointer-events: none;
+    }
+    @keyframes uPop    { from{transform:scale(0);opacity:0} to{transform:scale(1);opacity:1} }
+    @keyframes mergeOut {
+      0%  { transform: scale(1.12); opacity: 1; }
+      35% { transform: scale(1.35); opacity: .7; }
+      100%{ transform: scale(0);    opacity: 0; }
+    }
+
+    /* ten-circle */
+    .ten-circle {
+      width: 68px; height: 68px; border-radius: 50%;
+      background: var(--teal);
+      color: white; font-size: 1.15rem; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 18px rgba(43,191,191,.4);
+      animation: tenPop .4s cubic-bezier(.175,.885,.32,1.275) both;
+      flex-shrink: 0;
+    }
+    @keyframes tenPop {
+      0%  { transform: scale(0); }
+      65% { transform: scale(1.18); }
+      100%{ transform: scale(1); }
+    }
+
+    /* collection bar */
+    .cbar-wrap { padding: 8px 16px 14px; }
+    .cbar-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .cbar-hint { font-size: .78rem; color: var(--muted); font-weight: 600; }
+    .cbar-count { font-size: .88rem; font-weight: 800; color: var(--orange); }
+    .cbar-track { height: 10px; background: #EEE; border-radius: 100px; overflow: hidden; }
+    .cbar-fill {
+      height: 100%; border-radius: 100px;
+      background: linear-gradient(90deg, var(--teal), var(--orange));
+      width: 0%;
+      transition: width .18s ease;
+    }
+    .cbar-fill.full { background: var(--orange); }
+
+    /* result overlay */
+    .result-overlay {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 20px;
+    }
+    .result-title { font-size: 1.5rem; font-weight: 900; color: var(--dark); margin-bottom: 18px; text-align: center; }
+    .result-equation {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      justify-content: center; margin-bottom: 16px;
+    }
+    .res-ten {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: var(--teal); color: white;
+      font-size: 1rem; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 12px rgba(43,191,191,.35);
+    }
+    .res-unit {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: rgba(43,191,191,0.15); border: 2px solid var(--teal);
+    }
+    .res-equals { font-size: 1.5rem; font-weight: 900; color: var(--muted); margin: 0 4px; }
+    .res-number { font-size: 2rem; font-weight: 900; color: var(--dark); }
+    .result-sentence {
+      font-size: 1.05rem; font-weight: 700; color: var(--text);
+      text-align: center; line-height: 1.6; margin-bottom: 22px;
+      background: rgba(43,191,191,0.08); border-radius: 12px; padding: 10px 16px;
+    }
+    .next-btn {
+      background: var(--teal); color: white; border: none; border-radius: 100px;
+      padding: 14px 38px; font-family: var(--font); font-size: 1rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 18px rgba(43,191,191,.35);
+      transition: transform .15s; display: flex; align-items: center; gap: 8px;
+    }
+    .next-btn:hover { transform: scale(1.05); }
+
+    /* ── INPUT FORM ── */
+    .input-view-inner { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 26px 20px 22px; }
+    .inp-main-block { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .inp-label { font-size: 1.05rem; font-weight: 800; color: var(--dark); text-align: center; }
+    .inp-label.sub { font-size: .88rem; color: var(--text); line-height: 1.45; text-align: center; }
+    .big-input {
+      width: 130px; height: 74px;
+      font-family: var(--font); font-size: 2.8rem; font-weight: 900;
+      text-align: center; border: 3px solid #DDD; border-radius: 18px;
+      background: var(--bg); color: var(--dark); outline: none;
+      transition: border-color .2s, background .2s;
+      -moz-appearance: textfield;
+    }
+    .big-input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(43,191,191,.15); }
+    .big-input.ok  { border-color: var(--green); background: rgba(82,201,126,.08); }
+    .big-input.bad { border-color: var(--red);   background: rgba(240,98,146,.08); }
+    .inp-divider { width: 60%; height: 2px; background: rgba(0,0,0,0.06); border-radius: 2px; }
+    .inp-sub-row { display: flex; gap: 18px; justify-content: center; width: 100%; }
+    .inp-sub-block { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1; max-width: 150px; }
+    .small-input {
+      width: 84px; height: 62px;
+      font-family: var(--font); font-size: 2.2rem; font-weight: 900;
+      text-align: center; border: 3px solid #DDD; border-radius: 14px;
+      background: var(--bg); color: var(--dark); outline: none;
+      transition: border-color .2s, background .2s;
+      -moz-appearance: textfield;
+    }
+    .small-input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(43,191,191,.15); }
+    .small-input.ok  { border-color: var(--green); background: rgba(82,201,126,.08); }
+    .small-input.bad { border-color: var(--red);   background: rgba(240,98,146,.08); }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .check-btn {
+      background: var(--teal); color: white; border: none; border-radius: 100px;
+      padding: 13px 38px; font-family: var(--font); font-size: 1rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 18px rgba(43,191,191,.35);
+      transition: transform .15s, opacity .15s;
+    }
+    .check-btn:hover:not(:disabled) { transform: scale(1.05); }
+    .check-btn:disabled { opacity: .45; cursor: default; transform: none !important; }
+
+    /* progress dots */
+    .prog-row { display: flex; gap: 6px; margin-bottom: 4px; }
+    .pdot { width: 10px; height: 10px; border-radius: 50%; background: rgba(0,0,0,0.1); }
+    .pdot.done { background: var(--green); }
+    .pdot.current { background: var(--teal); transform: scale(1.25); }
+
+    /* confetti */
+    .cfw { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .cp { position: absolute; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { to{transform:translateY(110vh) rotate(720deg);opacity:0} }
+
+    /* ── END ── */
+    .end-icon  { font-size: 4rem; display: block; text-align: center; margin-bottom: 12px; }
+    .end-title { font-size: 2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .end-msg   { font-size: 1rem; font-weight: 700; color: var(--teal); text-align: center; margin-bottom: 24px; }
+    .score-card { background: var(--white); border-radius: 22px; padding: 22px 28px; box-shadow: var(--shadow); width: 100%; margin-bottom: 20px; }
+    .score-card-title { font-size: .9rem; font-weight: 700; color: var(--muted); margin-bottom: 14px; }
+    .practiced-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pl-item {
+      background: rgba(43,191,191,0.1); border: 1.5px solid rgba(43,191,191,0.3);
+      border-radius: 100px; padding: 5px 14px;
+      font-size: .88rem; font-weight: 700; color: var(--dark);
+    }
+    .teacher-note { background: #FFFBEC; border: 2px dashed var(--yellow); border-radius: 16px; padding: 18px 22px; margin-bottom: 24px; width: 100%; }
+    .tn-title { font-size: .78rem; font-weight: 700; color: #C8A800; letter-spacing: .06em; margin-bottom: 8px; }
+    .tn-body  { font-size: .95rem; color: var(--text); line-height: 1.65; }
+    .end-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .end-btn { padding: 13px 28px; border: none; border-radius: 100px; font-family: var(--font); font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; transition: transform .15s; }
+    .end-btn:hover { transform: scale(1.05); }
+    .end-btn.primary   { background: var(--teal);  color: white; box-shadow: 0 4px 18px rgba(43,191,191,.35); }
+    .end-btn.secondary { background: var(--white); color: var(--dark); box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+<div class="cfw" id="cfwrap"></div>
+
+<!-- ── START ── -->
+<div id="start-screen" class="screen active">
+  <div class="s-icon">🧱</div>
+  <h1 class="s-title">בונים <span>עשרות</span></h1>
+  <p class="s-sub">מספרים הם חבילות + בודדים</p>
+  <div class="info-box">
+    <p>תראה כמה עיגולים על המסך.</p>
+    <p>לחץ על <strong>10 עיגולים</strong> — הם יתמזגו לעיגול עשרה גדול!</p>
+    <p>כשתסיים — נראה יחד <strong>כמה עשרות ויחידות</strong> יש במספר.</p>
+  </div>
+  <button class="start-btn" onclick="startGame()">בואו נבנה! 🧱</button>
+</div>
+
+<!-- ── GAME ── -->
+<div id="game-screen" class="screen">
+  <div class="g-header">
+    <div class="prog-row" id="pdots"></div>
+    <div class="g-round" id="g-round">1 / 8</div>
+  </div>
+
+  <div id="g-num-block">
+    <div class="g-num-label" id="g-num-label">כמה עיגולים יש?</div>
+    <div class="g-num" id="g-num">17</div>
+  </div>
+
+  <!-- collecting state -->
+  <div id="collecting-view" style="width:100%">
+    <div class="game-card">
+      <div class="tens-shelf" id="tens-shelf">
+        <span class="shelf-label">עשרות</span>
+        <div class="shelf-circles" id="shelf-circles">
+          <div class="shelf-placeholder">?</div>
+        </div>
+      </div>
+      <div class="play-area-wrap">
+        <div class="play-area" id="play-area"></div>
+      </div>
+      <!-- collection bar (during collecting) -->
+      <div class="cbar-wrap" id="cbar-wrap">
+        <div class="cbar-top">
+          <span class="cbar-hint">אסוף 10 עיגולים →</span>
+          <span class="cbar-count" id="cbar-count">0 / 10</span>
+        </div>
+        <div class="cbar-track"><div class="cbar-fill" id="cbar-fill"></div></div>
+      </div>
+
+      <!-- input zone (after collecting) -->
+      <div id="input-zone" style="display:none; padding:16px 20px 22px; border-top:2px dashed rgba(0,0,0,0.07);">
+        <div class="input-view-inner" style="padding:0; gap:16px;">
+          <div class="inp-main-block">
+            <span class="inp-label">מה המספר?</span>
+            <input type="number" id="inp-num" class="big-input" min="1" max="99" placeholder="?" inputmode="numeric">
+          </div>
+          <div class="inp-divider"></div>
+          <div class="inp-sub-row">
+            <div class="inp-sub-block">
+              <span class="inp-label sub">כמה אחדות<br>יש במספר?</span>
+              <input type="number" id="inp-units" class="small-input" min="0" max="9" placeholder="?" inputmode="numeric">
+            </div>
+            <div class="inp-sub-block">
+              <span class="inp-label sub">כמה עשרות<br>יש במספר?</span>
+              <input type="number" id="inp-tens" class="small-input" min="0" max="9" placeholder="?" inputmode="numeric">
+            </div>
+          </div>
+          <button class="check-btn" id="check-btn" onclick="checkAnswers()">בדוק ✓</button>
+        </div>
+      </div>
+
+      <!-- result zone (after checking) -->
+      <div id="result-zone" style="display:none; padding:16px 20px 22px; border-top:2px dashed rgba(0,0,0,0.07); flex-direction:column; align-items:center; gap:14px;">
+        <div class="result-title" id="res-title">🎉 בנינו את המספר!</div>
+        <div class="result-equation" id="res-eq"></div>
+        <div class="result-sentence" id="res-sentence"></div>
+        <button class="next-btn" onclick="nextRound()">הבא ←</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── END ── -->
+<div id="end-screen" class="screen">
+  <span class="end-icon" id="e-icon">🏆</span>
+  <h1 class="end-title">כל הכבוד!</h1>
+  <p  class="end-msg">בנינו מספרים מחבילות ויחידות!</p>
+  <div class="score-card">
+    <div class="score-card-title">המספרים שתרגלנו 🧱</div>
+    <div class="practiced-list" id="practiced-list"></div>
+  </div>
+  <div class="teacher-note">
+    <div class="tn-title">📋 הערה למורה</div>
+    <p class="tn-body" id="e-note"></p>
+  </div>
+  <div class="end-btns">
+    <button class="end-btn primary"   onclick="startGame()">🔄 שחק שוב</button>
+    <a      class="end-btn secondary" href="index.html">← חזרה לאתר</a>
+  </div>
+</div>
+
+<script>
+  const POOL = Array.from({length: 19}, (_, i) => i + 11); // 11-29
+  const ROUNDS = 8;
+
+  let gameNums = [], roundIdx = 0;
+  let circles = []; // {id, el, selected}
+  let selectedCount = 0, tensCount = 0;
+  let isMerging = false;
+  let n = 0;
+  let practicedNums = [];
+
+  /* ─── helpers ─── */
+  function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+  function scr(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+  /* ─── start ─── */
+  function startGame() {
+    gameNums = shuffle([...POOL]).slice(0, ROUNDS);
+    roundIdx = 0; practicedNums = [];
+    scr('game-screen');
+    startRound();
+  }
+
+  /* ─── round ─── */
+  function startRound() {
+    n = gameNums[roundIdx];
+    selectedCount = 0; tensCount = 0; isMerging = false; circles = [];
+
+    // progress
+    document.getElementById('pdots').innerHTML = Array.from({length:ROUNDS},(_,i)=>{
+      let c='pdot'; if(i<roundIdx)c+=' done'; if(i===roundIdx)c+=' current';
+      return `<div class="${c}"></div>`;
+    }).join('');
+    document.getElementById('g-round').textContent = `${roundIdx+1} / ${ROUNDS}`;
+    document.getElementById('g-num').textContent = n;
+
+    // reset UI
+    document.getElementById('shelf-circles').innerHTML = '<div class="shelf-placeholder">?</div>';
+    document.getElementById('play-area').innerHTML = '';
+    updateBar(0);
+
+    // show collecting state, hide input/result zones
+    document.getElementById('g-num-block').style.display = 'none';
+    document.getElementById('cbar-wrap').style.display    = 'block';
+    document.getElementById('input-zone').style.display   = 'none';
+    document.getElementById('result-zone').style.display  = 'none';
+
+    // scatter circles
+    const sz = n <= 15 ? 44 : n <= 20 ? 38 : 32;
+    const positions = computePositions(n, sz);
+    const playArea = document.getElementById('play-area');
+
+    positions.forEach((pos, i) => {
+      const el = document.createElement('div');
+      el.className = 'unit-circle';
+      el.style.width  = sz + 'px';
+      el.style.height = sz + 'px';
+      el.style.left = pos.x + 'px';
+      el.style.top  = pos.y + 'px';
+      el.style.animationDelay = (i * 0.025) + 's';
+      el.addEventListener('click', () => selectCircle(i));
+      playArea.appendChild(el);
+      circles.push({id: i, el, selected: false});
+    });
+  }
+
+  /* ─── position circles ─── */
+  function computePositions(n, size) {
+    const areaW = document.getElementById('play-area').offsetWidth || 360;
+    const areaH = 240;
+    const pad = size / 2 + 4;
+    const usableW = areaW - pad * 2;
+    const usableH = areaH - pad * 2;
+    const ratio = usableW / usableH;
+    const cols = Math.ceil(Math.sqrt(n * ratio));
+    const rows = Math.ceil(n / cols);
+    const cellW = usableW / cols;
+    const cellH = usableH / rows;
+    const jitter = n > 20 ? 8 : 12;
+
+    return Array.from({length: n}, (_, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = pad + col * cellW + cellW/2 - size/2 + (Math.random() - 0.5) * jitter * 2;
+      const y = pad + row * cellH + cellH/2 - size/2 + (Math.random() - 0.5) * jitter * 2;
+      return {
+        x: Math.max(2, Math.min(areaW - size - 2, x)),
+        y: Math.max(2, Math.min(areaH - size - 2, y))
+      };
+    });
+  }
+
+  /* ─── select ─── */
+  function selectCircle(id) {
+    if (isMerging) return;
+    const c = circles.find(c => c.id === id);
+    if (!c || c.selected || !c.el.isConnected) return;
+
+    c.selected = true;
+    selectedCount++;
+    c.el.classList.add('selected');
+    updateBar(selectedCount);
+
+    if (selectedCount === 10) triggerMerge();
+  }
+
+  /* ─── merge ─── */
+  function triggerMerge() {
+    isMerging = true;
+
+    // animate selected out
+    circles.filter(c => c.selected).forEach(c => {
+      c.el.classList.remove('selected');
+      c.el.classList.add('merging-out');
+    });
+
+    setTimeout(() => {
+      // remove merged from DOM + array
+      circles.filter(c => c.selected).forEach(c => {
+        if (c.el.isConnected) c.el.remove();
+      });
+      circles = circles.filter(c => !c.selected);
+
+      selectedCount = 0;
+      tensCount++;
+
+      // update shelf
+      const shelfCircles = document.getElementById('shelf-circles');
+      // remove placeholder if present
+      const placeholder = shelfCircles.querySelector('.shelf-placeholder');
+      if (placeholder) placeholder.remove();
+
+      const tenEl = document.createElement('div');
+      tenEl.className = 'ten-circle';
+      tenEl.textContent = '10';
+      shelfCircles.appendChild(tenEl);
+
+      updateBar(0);
+      isMerging = false;
+
+      // check if another ten needed
+      if (circles.length >= 10) {
+        // need another merge — just continue
+      } else {
+        // all done — show result after short pause
+        setTimeout(showResult, 700);
+      }
+    }, 480);
+  }
+
+  /* ─── show input form ─── */
+  function showResult() {
+    // disable circle clicking
+    circles.forEach(c => { c.el.style.pointerEvents = 'none'; });
+
+    // reset inputs
+    ['inp-num','inp-tens','inp-units'].forEach(id => {
+      const el = document.getElementById(id);
+      el.value = '';
+      el.classList.remove('ok','bad');
+    });
+    document.getElementById('check-btn').disabled = false;
+
+    // hide number label (child figures it out from visuals), hide collection bar
+    document.getElementById('g-num-block').style.display = 'none';
+    document.getElementById('cbar-wrap').style.display   = 'none';
+    document.getElementById('input-zone').style.display  = 'block';
+
+    // focus first field after brief delay
+    setTimeout(() => document.getElementById('inp-num').focus(), 150);
+  }
+
+  /* ─── check typed answers ─── */
+  function checkAnswers() {
+    const units    = circles.length;
+    const numVal   = parseInt(document.getElementById('inp-num').value);
+    const tensVal  = parseInt(document.getElementById('inp-tens').value);
+    const unitsVal = parseInt(document.getElementById('inp-units').value);
+
+    const numOk   = numVal   === n;
+    const tensOk  = tensVal  === tensCount;
+    const unitsOk = unitsVal === units;
+
+    document.getElementById('inp-num').classList.add(numOk   ? 'ok' : 'bad');
+    document.getElementById('inp-tens').classList.add(tensOk  ? 'ok' : 'bad');
+    document.getElementById('inp-units').classList.add(unitsOk ? 'ok' : 'bad');
+    document.getElementById('check-btn').disabled = true;
+
+    // show equation after pause (longer if errors, to let them absorb)
+    setTimeout(() => showEquation(units), numOk && tensOk && unitsOk ? 1000 : 1600);
+  }
+
+  /* ─── show equation (after answering) ─── */
+  function showEquation(units) {
+    practicedNums.push(n);
+
+    let eqHtml = '';
+    for (let t = 0; t < tensCount; t++) eqHtml += '<div class="res-ten">10</div>';
+    for (let u = 0; u < units; u++)      eqHtml += '<div class="res-unit"></div>';
+    eqHtml += `<div class="res-equals">= </div><div class="res-number">${n}</div>`;
+
+    const tensWord = tensCount === 1 ? 'עשרה אחת' : 'שתי עשרות';
+    let sentence;
+    if (units === 0)      sentence = `${tensWord} בדיוק! 🎉`;
+    else if (units === 1) sentence = `${tensWord} ועוד יחידה אחת`;
+    else                  sentence = `${tensWord} ועוד ${units} יחידות`;
+
+    document.getElementById('res-eq').innerHTML         = eqHtml;
+    document.getElementById('res-sentence').textContent = sentence;
+    document.getElementById('res-title').textContent    = units === 0 ? '🎉 מספר עגול!' : '🎉 בנינו את המספר!';
+
+    document.getElementById('input-zone').style.display  = 'none';
+    document.getElementById('result-zone').style.display = 'flex';
+
+    if (roundIdx === ROUNDS - 1) confetti();
+  }
+
+  /* ─── next ─── */
+  function nextRound() {
+    roundIdx++;
+    if (roundIdx < ROUNDS) startRound();
+    else showEnd();
+  }
+
+  /* ─── end ─── */
+  function showEnd() {
+    const hasDoubles = practicedNums.some(x => x >= 20);
+    const note = hasDoubles
+      ? 'אופיר תרגל מספרים עם שתי עשרות — סימן שהמוח מוכן לחשוב בחבילות. מומלץ לחזור למשחק שוב עם מספרים 20-29 בלבד.'
+      : 'אופיר מבין שמספרים בנויים מחבילות ויחידות. כשמרגיש בטוח — אפשר להרחיב ל-20-29.';
+
+    document.getElementById('e-icon').textContent = '🧱';
+    document.getElementById('e-note').textContent  = note;
+    document.getElementById('practiced-list').innerHTML = practicedNums.map(x =>
+      `<div class="pl-item">${x}</div>`
+    ).join('');
+
+    confetti();
+    scr('end-screen');
+  }
+
+  /* ─── bar ─── */
+  function updateBar(count) {
+    document.getElementById('cbar-fill').style.width = (count / 10 * 100) + '%';
+    document.getElementById('cbar-fill').className = 'cbar-fill' + (count === 10 ? ' full' : '');
+    document.getElementById('cbar-count').textContent = count + ' / 10';
+  }
+
+  /* ─── confetti ─── */
+  function confetti() {
+    const wrap = document.getElementById('cfwrap');
+    const cols = ['#F7882F','#52C97E','#F9C937','#9B84EC','#2BBFBF','#F06292'];
+    for(let i=0;i<50;i++){
+      const el=document.createElement('div'); el.className='cp';
+      el.style.cssText=`left:${Math.random()*100}%;top:-10px;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;background:${cols[Math.floor(Math.random()*cols.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${1.2+Math.random()*1.5}s;animation-delay:${Math.random()*0.4}s;`;
+      wrap.appendChild(el); setTimeout(()=>el.remove(),3200);
+    }
+  }
+</script>
+</body>
+</html>

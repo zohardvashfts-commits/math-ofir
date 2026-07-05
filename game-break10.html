@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>שוברים לעשרה</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #FEF6E4;
+      --white:  #FFFFFF;
+      --dark:   #1C1C2E;
+      --text:   #3A3A4A;
+      --muted:  #888899;
+      --orange: #F7882F;
+      --teal:   #2BBFBF;
+      --green:  #52C97E;
+      --red:    #F06292;
+      --yellow: #F9C937;
+      --shadow: 0 6px 30px rgba(0,0,0,0.08);
+      --font:   'Rubik', sans-serif;
+    }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 25%, rgba(249,201,55,0.12) 0%, transparent 50%),
+        radial-gradient(circle at 85% 75%, rgba(43,191,191,0.07) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      min-height: 100vh;
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 60px;
+    }
+    .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 440px; }
+    .screen.active { display: flex; animation: fadeUp .3s ease both; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── START ── */
+    .s-icon  { font-size: 3.6rem; margin-bottom: 14px; }
+    .s-title { font-size: 2.2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .s-title span { color: var(--yellow); }
+    .s-sub   { font-size: 1rem; color: var(--muted); text-align: center; margin-bottom: 24px; line-height: 1.6; }
+    .info-box { background: var(--white); border-radius: 18px; padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 26px; width: 100%; }
+    .info-box p { font-size: .95rem; line-height: 1.8; color: var(--text); margin-bottom: 6px; }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box strong { color: var(--orange); }
+    .start-btn {
+      background: var(--yellow); color: var(--dark); border: none; border-radius: 100px;
+      padding: 15px 46px; font-family: var(--font); font-size: 1.15rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 6px 24px rgba(249,201,55,.4);
+      transition: transform .15s;
+    }
+    .start-btn:hover { transform: scale(1.05); }
+
+    /* ── GAME HEADER ── */
+    .g-header { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .g-round  { font-size: .85rem; font-weight: 700; color: var(--muted); }
+    .prog-row { display: flex; gap: 6px; }
+    .pdot { width: 10px; height: 10px; border-radius: 50%; background: rgba(0,0,0,0.1); }
+    .pdot.done    { background: var(--green); }
+    .pdot.current { background: rgba(249,201,55,0.7); transform: scale(1.25); }
+
+    /* ── GAME CARD ── */
+    .game-card {
+      background: var(--white);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* problem row */
+    .problem-row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; padding: 20px 20px 10px;
+      direction: ltr;
+    }
+    .prob-num { font-size: 2.4rem; font-weight: 900; line-height: 1; }
+    .prob-a   { color: var(--teal); }
+    .prob-b   { color: var(--orange); }
+    .eq-sym   { font-size: 2rem; font-weight: 900; color: var(--dark); }
+
+    /* hint */
+    .hint-text {
+      font-size: .8rem; font-weight: 700; color: var(--muted);
+      text-align: center; padding: 0 20px 8px; min-height: 24px;
+      transition: color .3s;
+    }
+
+    /* ten-frame */
+    .tf-wrap { padding: 6px 16px 10px; display: flex; flex-direction: column; gap: 5px; }
+    .tf-row  { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; direction: ltr; }
+    .tf-cell {
+      aspect-ratio: 1; border-radius: 7px;
+      background: rgba(0,0,0,0.045); border: 1.5px solid rgba(0,0,0,0.08);
+      transition: background .1s, border-color .1s;
+    }
+    .tf-cell.blue   { background: var(--teal);   border-color: transparent; }
+    .tf-cell.orange { background: var(--orange); border-color: transparent; }
+    .tf-cell.pop    { animation: cellPop .22s cubic-bezier(.175,.885,.32,1.275) both; }
+    @keyframes cellPop {
+      0%  { transform: scale(0); opacity: 0; }
+      65% { transform: scale(1.22); }
+      100%{ transform: scale(1); opacity: 1; }
+    }
+    .tf-divider { height: 2px; background: rgba(0,0,0,0.07); border-radius: 2px; margin: 0 2px; }
+
+    /* ── HAMMER ZONE ── */
+    .hammer-zone {
+      padding: 16px 20px 20px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      border-top: 2px dashed rgba(0,0,0,0.07);
+    }
+    .hammer-label {
+      font-size: .88rem; font-weight: 700; color: var(--text);
+      text-align: center; line-height: 1.6;
+    }
+    .hammer-label em { color: var(--orange); font-style: normal; }
+    .hammer-card {
+      background: linear-gradient(135deg, #F7882F 0%, #e06018 100%);
+      color: white; border: none; border-radius: 22px;
+      padding: 16px 32px;
+      display: flex; align-items: center; gap: 12px;
+      cursor: pointer;
+      box-shadow: 0 8px 26px rgba(247,136,47,.45);
+      user-select: none;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .hammer-card:hover { transform: scale(1.07) rotate(-4deg); box-shadow: 0 12px 36px rgba(247,136,47,.55); }
+    .hammer-card:active { transform: scale(0.93) rotate(-10deg); }
+    .hammer-card.smashing {
+      animation: smashAnim .42s cubic-bezier(.36,.07,.19,.97) forwards;
+      pointer-events: none;
+    }
+    @keyframes smashAnim {
+      0%   { transform: scale(1)    rotate(0);      opacity: 1; }
+      18%  { transform: scale(1.22) rotate(-14deg); opacity: 1; }
+      36%  { transform: scale(0.88) rotate(10deg);  opacity: 1; }
+      54%  { transform: scale(1.12) rotate(-7deg);  opacity: .8; }
+      72%  { transform: scale(0.65) rotate(12deg);  opacity: .4; }
+      100% { transform: scale(0)    rotate(20deg);  opacity: 0; }
+    }
+    .hc-num  { font-size: 3rem; font-weight: 900; line-height: 1; }
+    .hc-icon { font-size: 2rem; }
+
+    /* ── BREAK ZONE ── */
+    .break-zone {
+      padding: 16px 20px 20px;
+      border-top: 2px dashed rgba(0,0,0,0.07);
+      display: none; flex-direction: column; align-items: center; gap: 16px;
+    }
+    .break-label { font-size: .9rem; font-weight: 700; color: var(--text); text-align: center; }
+    .break-label em { color: var(--orange); font-style: normal; }
+
+    .pieces-row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; direction: ltr;
+    }
+    .piece-card {
+      background: rgba(247,136,47,0.08);
+      border: 2.5px solid rgba(247,136,47,0.3);
+      border-radius: 18px;
+      padding: 12px 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      min-width: 80px;
+      transition: border-color .25s, background .25s;
+    }
+    .piece-card.ok  {
+      border-color: var(--green);  background: rgba(82,201,126,.1);
+    }
+    .piece-card.bad {
+      border-color: var(--red); background: rgba(240,98,146,.1);
+      animation: shake .32s ease;
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-7px); }
+      45%     { transform: translateX(7px); }
+      65%     { transform: translateX(-4px); }
+      82%     { transform: translateX(4px); }
+    }
+    .piece-enter { animation: pieceIn .38s cubic-bezier(.175,.885,.32,1.275) both; }
+    .piece-enter.d1 { animation-delay: .04s; }
+    .piece-enter.d2 { animation-delay: .14s; }
+    @keyframes pieceIn {
+      from { opacity: 0; transform: scale(0.35) translateY(18px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .piece-lbl {
+      font-size: .68rem; font-weight: 700; color: var(--muted);
+      text-align: center; line-height: 1.35; white-space: nowrap;
+    }
+    .piece-input {
+      font-family: var(--font); font-weight: 900; text-align: center; font-size: 2.2rem;
+      width: 64px; height: 58px;
+      border: none; background: transparent;
+      color: var(--orange); outline: none;
+      -moz-appearance: textfield;
+    }
+    .piece-input:focus { color: var(--dark); }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    .piece-op    { font-size: 2rem; font-weight: 900; color: var(--dark); }
+    .break-total { font-size: 1.15rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+    .break-total em { color: var(--orange); font-style: normal; }
+
+    .check-btn {
+      background: var(--yellow); color: var(--dark); border: none; border-radius: 100px;
+      padding: 12px 36px; font-family: var(--font); font-size: 1rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 18px rgba(249,201,55,.4);
+      transition: transform .15s, opacity .15s;
+    }
+    .check-btn:hover:not(:disabled) { transform: scale(1.05); }
+    .check-btn:disabled { opacity: .32; cursor: default; }
+
+    /* ── RESULT FLASH ── */
+    .result-flash {
+      padding: 12px 20px 18px;
+      border-top: 2px dashed rgba(0,0,0,0.07);
+      display: none; flex-direction: column; align-items: center; gap: 6px;
+      animation: fadeUp .3s ease both;
+    }
+    .result-eq {
+      font-size: 1.15rem; font-weight: 800; color: var(--dark);
+      direction: ltr; text-align: center; line-height: 1.8;
+    }
+    .result-eq .r-ten  { color: var(--green);  font-size: 1.3rem; }
+    .result-eq .r-part { color: var(--orange); }
+    .result-eq .r-tot  { color: var(--teal);   font-size: 1.5rem; }
+
+    /* confetti + end */
+    .cfw { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9000; }
+    .cp  { position: absolute; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { to{transform:translateY(110vh) rotate(720deg);opacity:0} }
+
+    .end-icon  { font-size: 4rem; display: block; text-align: center; margin-bottom: 12px; }
+    .end-title { font-size: 2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .end-msg   { font-size: 1rem; font-weight: 700; color: var(--orange); text-align: center; margin-bottom: 24px; }
+    .score-card { background: var(--white); border-radius: 22px; padding: 22px 28px; box-shadow: var(--shadow); width: 100%; margin-bottom: 20px; }
+    .score-card-title { font-size: .9rem; font-weight: 700; color: var(--muted); margin-bottom: 14px; }
+    .results-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .res-item {
+      border-radius: 100px; padding: 5px 14px; font-size: .88rem; font-weight: 700;
+      background: rgba(82,201,126,0.1); border: 1.5px solid rgba(82,201,126,0.3); color: var(--dark);
+    }
+    .res-item.wrong { background: rgba(240,98,146,0.1); border-color: rgba(240,98,146,0.3); }
+    .teacher-note { background: #FFFBEC; border: 2px dashed var(--yellow); border-radius: 16px; padding: 18px 22px; margin-bottom: 24px; width: 100%; }
+    .tn-title { font-size: .78rem; font-weight: 700; color: #C8A800; letter-spacing: .06em; margin-bottom: 8px; }
+    .tn-body  { font-size: .95rem; color: var(--text); line-height: 1.65; }
+    .end-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .end-btn  { padding: 13px 28px; border: none; border-radius: 100px; font-family: var(--font); font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; transition: transform .15s; }
+    .end-btn:hover { transform: scale(1.05); }
+    .end-btn.primary   { background: var(--yellow); color: var(--dark); box-shadow: 0 4px 18px rgba(249,201,55,.4); }
+    .end-btn.secondary { background: var(--white);  color: var(--dark); box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+<div class="cfw" id="cfwrap"></div>
+
+<!-- ── START ── -->
+<div id="start-screen" class="screen active">
+  <div class="s-icon">🔨</div>
+  <h1 class="s-title">שוברים <span>לעשרה</span></h1>
+  <p class="s-sub">כל מספר יכול להישבר לשני חלקים</p>
+  <div class="info-box">
+    <p>תראה תרגיל כמו <strong>6 + 7</strong>.</p>
+    <p>ה-6 ייכנס למסגרת — תראה כמה מקומות ריקים נשארו.</p>
+    <p>לחץ על <strong>🔨 הפטיש</strong> כדי לשבור את המספר השני.</p>
+    <p>כתוב את שני החלקים!</p>
+  </div>
+  <button class="start-btn" onclick="startGame()">בואו נשבור! 🔨</button>
+</div>
+
+<!-- ── GAME ── -->
+<div id="game-screen" class="screen">
+  <div class="g-header">
+    <div class="prog-row" id="pdots"></div>
+    <div class="g-round"  id="g-round">תרגיל 1 מתוך 6</div>
+  </div>
+  <div class="game-card">
+
+    <!-- Problem -->
+    <div class="problem-row">
+      <span class="prob-num prob-a" id="prob-a">6</span>
+      <span class="eq-sym">+</span>
+      <span class="prob-num prob-b" id="prob-b">7</span>
+      <span class="eq-sym">=</span>
+    </div>
+
+    <!-- Hint -->
+    <p class="hint-text" id="hint-text"></p>
+
+    <!-- Twenty-frame -->
+    <div class="tf-wrap">
+      <div class="tf-row" id="row1"></div>
+      <div class="tf-divider"></div>
+      <div class="tf-row" id="row2"></div>
+    </div>
+
+    <!-- Hammer zone -->
+    <div class="hammer-zone" id="hammer-zone" style="display:none">
+      <p class="hammer-label">
+        כמה מקומות ריקים יש בשורה הראשונה?<br>
+        שבר את ה-<em id="hammer-b-label">7</em> לשני חלקים!
+      </p>
+      <button class="hammer-card" id="hammer-card" onclick="smash()">
+        <span class="hc-num"  id="hc-num">7</span>
+        <span class="hc-icon">🔨</span>
+      </button>
+    </div>
+
+    <!-- Break zone (shown after smash) -->
+    <div class="break-zone" id="break-zone">
+      <p class="break-label">שבר את ה-<em id="break-b">7</em> לשני חלקים:</p>
+      <div class="pieces-row">
+        <div class="piece-card" id="piece1">
+          <span class="piece-lbl">נכנס לשורה<br>הראשונה</span>
+          <input type="number" class="piece-input" id="inp-part1"
+                 inputmode="numeric" min="1" max="9" placeholder="?"
+                 oninput="onPartInput()">
+        </div>
+        <span class="piece-op">+</span>
+        <div class="piece-card" id="piece2">
+          <span class="piece-lbl">עובר לשורה<br>הבאה</span>
+          <input type="number" class="piece-input" id="inp-part2"
+                 inputmode="numeric" min="1" max="9" placeholder="?"
+                 oninput="onPartInput()">
+        </div>
+        <span class="break-total">= <em id="break-total-num">7</em></span>
+      </div>
+      <button class="check-btn" id="check-btn" onclick="checkParts()" disabled>בדוק ✓</button>
+    </div>
+
+    <!-- Result flash (shown after correct) -->
+    <div class="result-flash" id="result-flash">
+      <div class="result-eq" id="result-eq"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── END ── -->
+<div id="end-screen" class="screen">
+  <span class="end-icon">🔨</span>
+  <h1 class="end-title">כל הכבוד!</h1>
+  <p  class="end-msg">שברת את כל המספרים לחלקים!</p>
+  <div class="score-card">
+    <div class="score-card-title">התרגילים שפתרנו</div>
+    <div class="results-list" id="results-list"></div>
+  </div>
+  <div class="teacher-note">
+    <div class="tn-title">📋 הערה למורה</div>
+    <p class="tn-body" id="e-note"></p>
+  </div>
+  <div class="end-btns">
+    <button class="end-btn primary"   onclick="startGame()">🔄 שחק שוב</button>
+    <a      class="end-btn secondary" href="index.html">← חזרה לאתר</a>
+  </div>
+</div>
+
+<script>
+  const PROBLEMS = [
+    {a:9,b:7},{a:9,b:5},{a:9,b:4},{a:9,b:6},{a:9,b:3},{a:9,b:8},
+    {a:8,b:5},{a:8,b:6},{a:8,b:7},{a:8,b:4},{a:8,b:3},
+    {a:7,b:6},{a:7,b:5},{a:7,b:4},{a:7,b:8},
+    {a:6,b:5},{a:6,b:7},{a:6,b:8},
+    {a:5,b:8},{a:5,b:7},{a:5,b:6},
+  ];
+  const ROUNDS = 6;
+
+  let gameProblems = [], roundIdx = 0;
+  let currA = 0, currB = 0;
+  let cells = [];
+  let results = [];
+  let smashed = false;
+
+  function shuffle(a) {
+    const b = [...a];
+    for (let i = b.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [b[i], b[j]] = [b[j], b[i]];
+    }
+    return b;
+  }
+  function scr(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function startGame() {
+    gameProblems = shuffle([...PROBLEMS]).slice(0, ROUNDS);
+    roundIdx = 0;
+    results = [];
+    scr('game-screen');
+    startRound();
+  }
+
+  function startRound() {
+    const p = gameProblems[roundIdx];
+    currA = p.a;
+    currB = p.b;
+    smashed = false;
+
+    // progress bar
+    document.getElementById('pdots').innerHTML = Array.from({length: ROUNDS}, (_, i) => {
+      let c = 'pdot';
+      if (i < roundIdx) c += ' done';
+      if (i === roundIdx) c += ' current';
+      return `<div class="${c}"></div>`;
+    }).join('');
+    document.getElementById('g-round').textContent = `תרגיל ${roundIdx + 1} מתוך ${ROUNDS}`;
+
+    // problem numbers
+    document.getElementById('prob-a').textContent = currA;
+    document.getElementById('prob-b').textContent = currB;
+
+    // build twenty-frame
+    cells = [];
+    ['row1', 'row2'].forEach(id => {
+      const row = document.getElementById(id);
+      row.innerHTML = '';
+      for (let c = 0; c < 10; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'tf-cell';
+        row.appendChild(cell);
+        cells.push(cell);
+      }
+    });
+
+    // hide all zones
+    document.getElementById('hammer-zone').style.display = 'none';
+    document.getElementById('break-zone').style.display = 'none';
+    document.getElementById('result-flash').style.display = 'none';
+
+    // reset inputs and piece cards
+    document.getElementById('inp-part1').value = '';
+    document.getElementById('inp-part2').value = '';
+    document.getElementById('piece1').className = 'piece-card';
+    document.getElementById('piece2').className = 'piece-card';
+    document.getElementById('check-btn').disabled = true;
+    document.getElementById('hammer-card').className = 'hammer-card';
+
+    // update labels
+    document.getElementById('hammer-b-label').textContent = currB;
+    document.getElementById('hc-num').textContent = currB;
+    document.getElementById('break-b').textContent = currB;
+    document.getElementById('break-total-num').textContent = currB;
+
+    // hint
+    document.getElementById('hint-text').textContent = `ה-${currA} נכנסים למסגרת...`;
+
+    // animate A into frame (blue)
+    for (let i = 0; i < currA; i++) {
+      setTimeout(() => {
+        cells[i].className = 'tf-cell blue pop';
+      }, i * 65);
+    }
+
+    // after A placed: show hammer zone
+    const afterA = currA * 65 + 320;
+    setTimeout(() => {
+      document.getElementById('hint-text').textContent =
+        `ראה — יש ${10 - currA} מקומות ריקים בשורה הראשונה. שבר את ה-${currB}!`;
+      document.getElementById('hammer-zone').style.display = 'flex';
+    }, afterA);
+  }
+
+  function smash() {
+    if (smashed) return;
+    smashed = true;
+
+    const card = document.getElementById('hammer-card');
+    card.classList.add('smashing');
+
+    setTimeout(() => {
+      document.getElementById('hammer-zone').style.display = 'none';
+
+      // reveal break zone
+      const bz = document.getElementById('break-zone');
+      bz.style.display = 'flex';
+
+      // entrance animation on piece cards
+      document.getElementById('piece1').className = 'piece-card piece-enter d1';
+      document.getElementById('piece2').className = 'piece-card piece-enter d2';
+
+      document.getElementById('hint-text').textContent =
+        'כמה נכנסים לשורה הראשונה? כמה עוברים לשנייה?';
+      setTimeout(() => document.getElementById('inp-part1').focus(), 180);
+    }, 450);
+  }
+
+  function onPartInput() {
+    const v1 = document.getElementById('inp-part1').value;
+    const v2 = document.getElementById('inp-part2').value;
+    document.getElementById('check-btn').disabled = !(v1 !== '' && v2 !== '');
+  }
+
+  function checkParts() {
+    const correctPart1 = 10 - currA;
+    const correctPart2 = currA + currB - 10;
+
+    const inpP1 = document.getElementById('inp-part1');
+    const inpP2 = document.getElementById('inp-part2');
+    const p1Ok  = parseInt(inpP1.value) === correctPart1;
+    const p2Ok  = parseInt(inpP2.value) === correctPart2;
+
+    document.getElementById('piece1').className = 'piece-card ' + (p1Ok ? 'ok' : 'bad');
+    document.getElementById('piece2').className = 'piece-card ' + (p2Ok ? 'ok' : 'bad');
+    document.getElementById('check-btn').disabled = true;
+
+    const allOk = p1Ok && p2Ok;
+    results.push({a: currA, b: currB, ok: allOk});
+
+    if (allOk) {
+      // fill row 1 remainder with orange (part1 cells)
+      for (let i = currA; i < 10; i++) {
+        setTimeout(() => {
+          cells[i].className = 'tf-cell orange pop';
+        }, (i - currA) * 65);
+      }
+      // fill row 2 start with orange (part2 cells)
+      const row1Done = (10 - currA) * 65;
+      for (let i = 0; i < correctPart2; i++) {
+        setTimeout(() => {
+          cells[10 + i].className = 'tf-cell orange pop';
+        }, row1Done + i * 65);
+      }
+
+      // show result equation
+      const afterFill = row1Done + correctPart2 * 65 + 120;
+      setTimeout(() => {
+        document.getElementById('result-flash').style.display = 'flex';
+        document.getElementById('result-eq').innerHTML =
+          `${currA} + ${currB} = ` +
+          `<span class="r-ten">10</span> + ` +
+          `<span class="r-part">${correctPart2}</span> = ` +
+          `<span class="r-tot">${currA + currB}</span>`;
+        document.getElementById('hint-text').textContent = '';
+      }, afterFill);
+
+      if (roundIdx === ROUNDS - 1) {
+        setTimeout(confetti, afterFill + 200);
+      }
+
+      setTimeout(() => {
+        roundIdx++;
+        if (roundIdx < ROUNDS) startRound();
+        else showEnd();
+      }, afterFill + 1500);
+
+    } else {
+      // wrong: clear inputs after 1.5s and let try again
+      setTimeout(() => {
+        document.getElementById('piece1').className = 'piece-card';
+        document.getElementById('piece2').className = 'piece-card';
+        inpP1.value = '';
+        inpP2.value = '';
+        document.getElementById('check-btn').disabled = true;
+        inpP1.focus();
+      }, 1500);
+    }
+  }
+
+  function showEnd() {
+    const correct = results.filter(r => r.ok).length;
+
+    document.getElementById('results-list').innerHTML = results.map(r =>
+      `<div class="res-item${r.ok ? '' : ' wrong'}">${r.a}+${r.b}=${r.a + r.b}</div>`
+    ).join('');
+
+    let note;
+    if (correct >= 5) {
+      note = 'אופיר מבין את עקרון שבירת המספר לחלקים. עכשיו אפשר לעבור למשחק "גשר לעשר" — שם הוא יכתוב את כל החישוב בעצמו בלי ויזואליזציה.';
+    } else if (correct >= 3) {
+      note = 'הבנה חלקית טובה. כדאי לשים לב לאיזה תרגילים אופיר מתבלבל — האם הוא סופר נכון כמה מקומות ריקים יש בשורה הראשונה?';
+    } else {
+      note = 'מומלץ לחזור לעבודה עם קוביות פיזיות ומסגרת עשרה לפני המשחק הדיגיטלי, כדי שהרעיון של שבירת המספר יהיה ברור יותר.';
+    }
+    document.getElementById('e-note').textContent = note;
+    confetti();
+    scr('end-screen');
+  }
+
+  function confetti() {
+    const wrap = document.getElementById('cfwrap');
+    const cols = ['#F7882F', '#52C97E', '#F9C937', '#9B84EC', '#2BBFBF', '#F06292'];
+    for (let i = 0; i < 52; i++) {
+      const el = document.createElement('div');
+      el.className = 'cp';
+      const size = 6 + Math.random() * 8;
+      el.style.cssText =
+        `left:${Math.random() * 100}%;top:-10px;` +
+        `width:${size}px;height:${size}px;` +
+        `background:${cols[Math.floor(Math.random() * cols.length)]};` +
+        `border-radius:${Math.random() > .5 ? '50%' : '2px'};` +
+        `animation-duration:${1.2 + Math.random() * 1.5}s;` +
+        `animation-delay:${Math.random() * .5}s;`;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+  }
+</script>
+</body>
+</html>

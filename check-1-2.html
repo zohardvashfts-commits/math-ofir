@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>החבר החסר — בדיקת הבנה</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:     #FEF6E4;
+      --white:  #FFFFFF;
+      --dark:   #1C1C2E;
+      --text:   #3A3A4A;
+      --muted:  #888899;
+      --orange: #F7882F;
+      --green:  #52C97E;
+      --red:    #F06292;
+      --yellow: #F9C937;
+      --purple: #9B84EC;
+      --shadow: 0 6px 30px rgba(0,0,0,0.08);
+      --radius: 22px;
+      --font:   'Rubik', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 10% 20%, rgba(247,136,47,0.07) 0%, transparent 50%),
+        radial-gradient(circle at 90% 80%, rgba(155,132,236,0.07) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      min-height: 100vh;
+      color: var(--text);
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 480px;
+      animation: fadeUp 0.35s ease both;
+    }
+    .screen.active { display: flex; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ══════════════ START ══════════════ */
+    .start-icon { font-size: 4.5rem; margin-bottom: 16px; }
+    .start-title {
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: var(--dark);
+      margin-bottom: 8px;
+      text-align: center;
+    }
+    .start-title span { color: var(--orange); }
+    .start-sub {
+      font-size: 1rem;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 28px;
+      line-height: 1.6;
+    }
+
+    .info-box {
+      background: var(--white);
+      border-radius: 18px;
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+      width: 100%;
+    }
+    .info-box p {
+      font-size: 0.97rem;
+      color: var(--text);
+      line-height: 1.7;
+      margin-bottom: 6px;
+    }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box strong { color: var(--orange); }
+
+    .start-btn {
+      background: var(--orange);
+      color: white;
+      border: none;
+      border-radius: 100px;
+      padding: 16px 48px;
+      font-family: var(--font);
+      font-size: 1.15rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(247,136,47,0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .start-btn:hover { transform: scale(1.05); box-shadow: 0 10px 32px rgba(247,136,47,0.5); }
+
+    /* ══════════════ GAME ══════════════ */
+
+    /* Progress dots */
+    .progress-dots {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 28px;
+      justify-content: center;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.1);
+      transition: background 0.3s ease;
+    }
+    .dot.done  { background: var(--green); }
+    .dot.wrong { background: var(--red); }
+    .dot.current { background: var(--orange); transform: scale(1.2); }
+
+    /* House */
+    .house-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .house-svg {
+      transition: filter 0.3s ease;
+      filter: drop-shadow(0 8px 20px rgba(0,0,0,0.12));
+    }
+
+    .house-number {
+      position: absolute;
+      bottom: 30px;
+      font-size: 3.8rem;
+      font-weight: 900;
+      color: var(--dark);
+      pointer-events: none;
+      transition: color 0.2s;
+    }
+
+    @keyframes houseBounce {
+      0%,100% { transform: translateY(0) scale(1); }
+      30%      { transform: translateY(-12px) scale(1.06); }
+      60%      { transform: translateY(-4px) scale(1.02); }
+    }
+    @keyframes houseShake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-8px); }
+      40%     { transform: translateX(8px); }
+      60%     { transform: translateX(-6px); }
+      80%     { transform: translateX(6px); }
+    }
+
+    .house-svg.correct { animation: houseBounce 0.5s ease; }
+    .house-svg.wrong   { animation: houseShake 0.4s ease; }
+
+    .question-text {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    /* Answer buttons */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .opt-btn {
+      background: var(--white);
+      border: 3px solid transparent;
+      border-radius: 18px;
+      padding: 20px 10px;
+      font-family: var(--font);
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: var(--dark);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      line-height: 1;
+    }
+    .opt-btn:hover:not(:disabled) {
+      transform: scale(1.06);
+      border-color: var(--orange);
+    }
+    .opt-btn.correct-ans {
+      background: var(--green);
+      border-color: var(--green);
+      color: white;
+    }
+    .opt-btn.wrong-ans {
+      background: var(--red);
+      border-color: var(--red);
+      color: white;
+    }
+    .opt-btn.reveal {
+      background: var(--green);
+      border-color: var(--green);
+      color: white;
+    }
+    .opt-btn:disabled { cursor: default; }
+
+    /* Feedback */
+    .feedback-bar {
+      min-height: 2.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 18px;
+    }
+    .feedback-text {
+      font-size: 1.2rem;
+      font-weight: 800;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .feedback-text.show { opacity: 1; }
+    .feedback-text.hit  { color: var(--green); }
+    .feedback-text.miss { color: var(--red); }
+
+    /* Confetti */
+    .confetti-wrap {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      top: -20px;
+      border-radius: 2px;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+    }
+
+    /* ══════════════ END ══════════════ */
+    .end-top { text-align: center; margin-bottom: 24px; }
+    .end-emoji { font-size: 4rem; display: block; margin-bottom: 12px; }
+    .end-title {
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--dark);
+      margin-bottom: 6px;
+    }
+    .end-msg {
+      font-size: 1.1rem;
+      color: var(--orange);
+      font-weight: 700;
+    }
+
+    .score-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 24px 32px;
+      box-shadow: var(--shadow);
+      text-align: center;
+      margin-bottom: 20px;
+      width: 100%;
+    }
+    .score-big {
+      font-size: 4.5rem;
+      font-weight: 900;
+      color: var(--orange);
+      line-height: 1;
+    }
+    .score-label { font-size: 1rem; color: var(--muted); margin-top: 4px; }
+
+    /* Dot result summary */
+    .result-dots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin: 16px 0;
+    }
+    .result-dot {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: 700;
+      color: white;
+    }
+    .result-dot.ok  { background: var(--green); }
+    .result-dot.bad { background: var(--red); }
+
+    /* Teacher note */
+    .teacher-note {
+      background: #FFFBEC;
+      border: 2px dashed var(--yellow);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+      width: 100%;
+    }
+    .teacher-note-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #C8A800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+    .teacher-note p {
+      font-size: 0.95rem;
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .end-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .end-btn {
+      padding: 14px 30px;
+      border: none;
+      border-radius: 100px;
+      font-family: var(--font);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .end-btn:hover { transform: scale(1.05); }
+    .end-btn.primary { background: var(--orange); color: white; box-shadow: 0 4px 18px rgba(247,136,47,0.35); }
+    .end-btn.secondary { background: var(--white); color: var(--dark); box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+
+<div class="confetti-wrap" id="confetti-wrap"></div>
+
+<!-- ══ START ══ -->
+<div id="start-screen" class="screen active">
+  <div class="start-icon">🏠</div>
+  <h1 class="start-title">החבר <span>החסר</span></h1>
+  <p class="start-sub">בדיקת הבנה — שיעורים 1 ו-2</p>
+  <div class="info-box">
+    <p>בכל שאלה תראה <strong>מספר בתוך בית</strong>.</p>
+    <p>בבית יש מקום ל-<strong>10</strong> — מי גר ביחד איתו?</p>
+    <p>לחץ על התשובה הנכונה. יש <strong>10 שאלות</strong>.</p>
+  </div>
+  <button class="start-btn" onclick="startGame()">בואו נתחיל! ▶</button>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="game-screen" class="screen">
+  <div class="progress-dots" id="progress-dots"></div>
+
+  <div class="house-wrap">
+    <svg class="house-svg" id="house-svg" width="220" height="210" viewBox="0 0 220 210" fill="none">
+      <!-- Roof -->
+      <polygon points="110,12 210,90 10,90" fill="var(--orange)" id="house-roof"/>
+      <!-- Body -->
+      <rect x="18" y="88" width="184" height="112" rx="6" fill="var(--orange)" id="house-body" opacity="0.65"/>
+      <!-- Door -->
+      <rect x="82" y="130" width="56" height="70" rx="6" fill="white" opacity="0.5" id="house-door"/>
+      <!-- Windows -->
+      <rect x="30" y="104" width="42" height="36" rx="5" fill="white" opacity="0.35"/>
+      <rect x="148" y="104" width="42" height="36" rx="5" fill="white" opacity="0.35"/>
+    </svg>
+    <span class="house-number" id="house-number">?</span>
+  </div>
+
+  <p class="question-text">מי גר איתי בבית של 10?</p>
+
+  <div class="options-grid" id="options-grid"></div>
+
+  <div class="feedback-bar">
+    <span class="feedback-text" id="feedback-text"></span>
+  </div>
+</div>
+
+<!-- ══ END ══ -->
+<div id="end-screen" class="screen">
+  <div class="end-top">
+    <span class="end-emoji" id="end-emoji">🏆</span>
+    <h1 class="end-title" id="end-title">כל הכבוד!</h1>
+    <p class="end-msg" id="end-msg"></p>
+  </div>
+
+  <div class="score-card">
+    <div class="score-big" id="final-score">0</div>
+    <div class="score-label">מתוך 10 שאלות</div>
+    <div class="result-dots" id="result-dots"></div>
+  </div>
+
+  <div class="teacher-note" id="teacher-note">
+    <div class="teacher-note-title">📋 הערה למורה</div>
+    <p id="teacher-text"></p>
+  </div>
+
+  <div class="end-btns">
+    <button class="end-btn primary" onclick="startGame()">🔄 שחק שוב</button>
+    <a class="end-btn secondary" href="index.html">← חזרה לאתר</a>
+  </div>
+</div>
+
+<script>
+  /* ── Questions ── */
+  const ALL_QUESTIONS = [
+    {asked:1, answer:9}, {asked:9, answer:1},
+    {asked:2, answer:8}, {asked:8, answer:2},
+    {asked:3, answer:7}, {asked:7, answer:3},
+    {asked:4, answer:6}, {asked:6, answer:4},
+    {asked:5, answer:5}, {asked:5, answer:5}
+  ];
+
+  /* ── State ── */
+  let questions = [];
+  let currentQ = 0;
+  let score = 0;
+  let results = []; // true/false per question
+  let answered = false;
+
+  /* ── Helpers ── */
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function getOptions(answer) {
+    const pool = [1,2,3,4,5,6,7,8,9].filter(n => n !== answer);
+    const wrong = shuffle(pool).slice(0, 3);
+    return shuffle([answer, ...wrong]);
+  }
+
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => {
+      s.classList.remove('active');
+    });
+    document.getElementById(name + '-screen').classList.add('active');
+  }
+
+  /* ── Confetti ── */
+  function launchConfetti() {
+    const wrap = document.getElementById('confetti-wrap');
+    const colors = ['#F7882F','#52C97E','#F9C937','#9B84EC','#F06292','#2BBFBF'];
+    for (let i = 0; i < 55; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.cssText = `
+        left: ${Math.random() * 100}%;
+        background: ${colors[Math.floor(Math.random() * colors.length)]};
+        width: ${6 + Math.random() * 8}px;
+        height: ${6 + Math.random() * 8}px;
+        border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+        animation-duration: ${1.2 + Math.random() * 1.5}s;
+        animation-delay: ${Math.random() * 0.4}s;
+      `;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+  }
+
+  /* ── Set house color ── */
+  function setHouseColor(color) {
+    document.getElementById('house-roof').setAttribute('fill', color);
+    document.getElementById('house-body').setAttribute('fill', color);
+  }
+
+  /* ── Render question ── */
+  function renderQuestion() {
+    answered = false;
+    const q = questions[currentQ];
+
+    // House
+    setHouseColor('var(--orange)');
+    document.getElementById('house-number').textContent = q.asked;
+    const houseSvg = document.getElementById('house-svg');
+    houseSvg.classList.remove('correct', 'wrong');
+
+    // Progress dots
+    const dots = document.getElementById('progress-dots');
+    dots.innerHTML = questions.map((_, i) => {
+      let cls = 'dot';
+      if (i < currentQ)   cls += results[i] ? ' done' : ' wrong';
+      if (i === currentQ) cls += ' current';
+      return `<div class="${cls}"></div>`;
+    }).join('');
+
+    // Options
+    const opts = getOptions(q.answer);
+    const grid = document.getElementById('options-grid');
+    grid.innerHTML = opts.map(n => `
+      <button class="opt-btn" onclick="handleAnswer(${n}, ${q.answer})">${n}</button>
+    `).join('');
+
+    // Feedback reset
+    const fb = document.getElementById('feedback-text');
+    fb.className = 'feedback-text';
+    fb.textContent = '';
+  }
+
+  /* ── Handle answer ── */
+  function handleAnswer(chosen, answer) {
+    if (answered) return;
+    answered = true;
+
+    const correct = chosen === answer;
+    const houseSvg = document.getElementById('house-svg');
+    const fb = document.getElementById('feedback-text');
+
+    // Disable all buttons
+    document.querySelectorAll('.opt-btn').forEach(btn => {
+      btn.disabled = true;
+      const val = parseInt(btn.textContent);
+      if (val === answer && !correct) btn.classList.add('reveal');
+    });
+
+    if (correct) {
+      score++;
+      results.push(true);
+      setHouseColor('var(--green)');
+      houseSvg.classList.remove('wrong');
+      void houseSvg.offsetWidth;
+      houseSvg.classList.add('correct');
+      document.querySelector(`.opt-btn:not([disabled]) + .opt-btn, .opt-btn[onclick*="${chosen}"]`)
+      document.querySelectorAll('.opt-btn').forEach(btn => {
+        if (parseInt(btn.textContent) === chosen) btn.classList.add('correct-ans');
+      });
+      fb.textContent = '✓ נכון! 🌟';
+      fb.className = 'feedback-text show hit';
+      if (currentQ === questions.length - 1) launchConfetti();
+    } else {
+      results.push(false);
+      setHouseColor('var(--red)');
+      houseSvg.classList.remove('correct');
+      void houseSvg.offsetWidth;
+      houseSvg.classList.add('wrong');
+      document.querySelectorAll('.opt-btn').forEach(btn => {
+        if (parseInt(btn.textContent) === chosen) btn.classList.add('wrong-ans');
+      });
+      fb.textContent = `✗ לא בדיוק — ${answer} + ${questions[currentQ].asked} = 10`;
+      fb.className = 'feedback-text show miss';
+    }
+
+    // Advance after delay
+    setTimeout(() => {
+      currentQ++;
+      if (currentQ < questions.length) {
+        renderQuestion();
+      } else {
+        showEnd();
+      }
+    }, correct ? 900 : 1500);
+  }
+
+  /* ── End screen ── */
+  function showEnd() {
+    const pct = score / 10;
+
+    let emoji, title, msg, teacherText;
+
+    if (pct >= 0.9) {
+      emoji = '🏆'; title = 'מדהים!';
+      msg = 'כל החברים של 10 ירדו היטב!';
+      teacherText = 'אופיר מכיר את כל זוגות ה-10 — אפשר להמשיך בביטחון לשיעור 3.';
+    } else if (pct >= 0.7) {
+      emoji = '🌟'; title = 'כל הכבוד!';
+      msg = 'כמעט שלם — עוד קצת תרגול';
+      teacherText = 'החומר בדרך הנכונה. כדאי לחזור על הזוגות שנפלו בהם לפני שממשיכים.';
+    } else if (pct >= 0.5) {
+      emoji = '💪'; title = 'לא רע!';
+      msg = 'כמה זוגות עדיין לא ממש ירדו';
+      teacherText = 'כדאי לשהות עוד שיעור על שיעור 2. הזוגות שנפלו כדאי לחזק עם לגו ופעילות גוף.';
+    } else {
+      emoji = '🔁'; title = 'נחזור על זה';
+      msg = 'שיעורים 1-2 צריכים עוד זמן';
+      teacherText = 'מוקדם להמשיך — שווה לחזור על שיעורים 1-2 עם פעילויות תנועה לפני שממשיכים.';
+    }
+
+    document.getElementById('end-emoji').textContent = emoji;
+    document.getElementById('end-title').textContent = title;
+    document.getElementById('end-msg').textContent = msg;
+    document.getElementById('final-score').textContent = score;
+    document.getElementById('teacher-text').textContent = teacherText;
+
+    // Result dots
+    document.getElementById('result-dots').innerHTML = results.map((ok, i) => `
+      <div class="result-dot ${ok ? 'ok' : 'bad'}" title="שאלה ${i+1}">
+        ${ok ? '✓' : '✗'}
+      </div>
+    `).join('');
+
+    if (pct >= 0.9) launchConfetti();
+
+    showScreen('end');
+  }
+
+  /* ── Start ── */
+  function startGame() {
+    questions = shuffle(ALL_QUESTIONS);
+    currentQ = 0;
+    score = 0;
+    results = [];
+    answered = false;
+    showScreen('game');
+    renderQuestion();
+  }
+</script>
+</body>
+</html>

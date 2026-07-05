@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>בלי לספור — עד 10</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #FEF6E4;
+      --white:  #FFFFFF;
+      --dark:   #1C1C2E;
+      --text:   #3A3A4A;
+      --muted:  #888899;
+      --orange: #F7882F;
+      --green:  #52C97E;
+      --red:    #F06292;
+      --yellow: #F9C937;
+      --shadow: 0 6px 30px rgba(0,0,0,0.08);
+      --font:   'Rubik', sans-serif;
+    }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(247,136,47,0.08) 0%, transparent 50%),
+        radial-gradient(circle at 85% 80%, rgba(249,201,55,0.08) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      min-height: 100vh;
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 60px;
+    }
+    .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 480px; }
+    .screen.active { display: flex; animation: fadeUp .3s ease both; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── START ── */
+    .s-icon { font-size: 4rem; margin-bottom: 14px; }
+    .s-title { font-size: 2.2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .s-title span { color: var(--orange); }
+    .s-sub { font-size: 1rem; color: var(--muted); text-align: center; margin-bottom: 28px; line-height: 1.6; }
+    .info-box { background: var(--white); border-radius: 18px; padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 28px; width: 100%; }
+    .info-box p { font-size: 0.95rem; line-height: 1.7; color: var(--text); margin-bottom: 6px; }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box strong { color: var(--orange); }
+    .start-btn { background: var(--orange); color: white; border: none; border-radius: 100px; padding: 15px 46px; font-family: var(--font); font-size: 1.15rem; font-weight: 800; cursor: pointer; box-shadow: 0 6px 24px rgba(247,136,47,.35); transition: transform .15s, box-shadow .15s; }
+    .start-btn:hover { transform: scale(1.05); box-shadow: 0 10px 32px rgba(247,136,47,.5); }
+
+    /* ── GAME ── */
+    .progress-row { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 20px; }
+    .prog-dots { display: flex; gap: 6px; }
+    .pdot { width: 11px; height: 11px; border-radius: 50%; background: rgba(0,0,0,0.1); transition: background .3s; }
+    .pdot.done { background: var(--green); }
+    .pdot.current { background: var(--orange); transform: scale(1.2); }
+    .prog-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+
+    /* flash card */
+    .flash-card {
+      background: var(--white);
+      border-radius: 24px;
+      width: 100%;
+      min-height: 220px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .flash-card.pulsing { animation: cardPulse .3s ease; }
+    @keyframes cardPulse { 0%,100%{box-shadow:var(--shadow)} 50%{box-shadow:0 6px 40px rgba(247,136,47,.4)} }
+
+    /* object area */
+    .obj-area {
+      position: relative;
+      width: 300px;
+      height: 200px;
+    }
+    /* for grouped layout */
+    .obj-area.grouped { display: flex; align-items: stretch; gap: 0; }
+    .obj-group-left, .obj-group-right {
+      flex: 1;
+      position: relative;
+    }
+    .obj-group-left { border-left: 3px solid rgba(0,0,0,0.06); }
+    .gap-line {
+      width: 3px;
+      background: rgba(0,0,0,0.06);
+      border-radius: 2px;
+      margin: 20px 6px;
+    }
+
+    .obj {
+      position: absolute;
+      line-height: 1;
+      transition: none;
+      animation: objPop .2s cubic-bezier(.175,.885,.32,1.275) both;
+      user-select: none;
+    }
+    @keyframes objPop {
+      from { transform: scale(0); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+    .obj-area.hide-objs .obj { animation: objHide .15s ease both; }
+    @keyframes objHide {
+      to { transform: scale(0.5); opacity: 0; }
+    }
+
+    /* answer buttons */
+    .answer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      width: 100%;
+    }
+    .ans-btn {
+      background: var(--white);
+      border: 3px solid transparent;
+      border-radius: 20px;
+      padding: 22px 10px;
+      font-family: var(--font);
+      font-size: 2.4rem;
+      font-weight: 900;
+      color: var(--dark);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform .15s, border-color .15s;
+    }
+    .ans-btn:hover:not(:disabled) { transform: scale(1.07); border-color: var(--orange); }
+    .ans-btn.ok     { background: var(--green); border-color: var(--green); color: white; }
+    .ans-btn.bad    { background: var(--red);   border-color: var(--red);   color: white; }
+    .ans-btn.reveal { background: var(--green); border-color: var(--green); color: white; }
+    .ans-btn:disabled { cursor: default; }
+
+    /* feedback */
+    .fb-row { min-height: 2.2rem; display: flex; align-items: center; justify-content: center; margin-top: 8px; }
+    .fb-text { font-size: 1.15rem; font-weight: 800; opacity: 0; transition: opacity .2s; }
+    .fb-text.show { opacity: 1; }
+    .fb-text.hit  { color: var(--green); }
+    .fb-text.miss { color: var(--red); }
+
+    /* confetti */
+    .cfw { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .cp { position: absolute; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
+
+    /* ── END ── */
+    .end-icon  { font-size: 4rem; display: block; margin-bottom: 12px; text-align: center; }
+    .end-title { font-size: 2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .end-msg   { font-size: 1rem; font-weight: 700; color: var(--orange); text-align: center; margin-bottom: 24px; }
+    .score-card { background: var(--white); border-radius: 22px; padding: 24px; box-shadow: var(--shadow); text-align: center; width: 100%; margin-bottom: 20px; }
+    .score-big { font-size: 4rem; font-weight: 900; color: var(--orange); line-height: 1; }
+    .score-lbl { font-size: .9rem; color: var(--muted); margin-top: 4px; }
+    .result-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+    .rr-dot { width: 32px; height: 32px; border-radius: 50%; font-size: .85rem; font-weight: 800; display: flex; align-items: center; justify-content: center; color: white; }
+    .rr-dot.ok { background: var(--green); }
+    .rr-dot.bad { background: var(--red); }
+    .teacher-note { background: #FFFBEC; border: 2px dashed var(--yellow); border-radius: 16px; padding: 18px 22px; margin-bottom: 24px; width: 100%; }
+    .tn-title { font-size: .78rem; font-weight: 700; color: #C8A800; letter-spacing: .06em; margin-bottom: 8px; }
+    .tn-body { font-size: .95rem; color: var(--text); line-height: 1.65; }
+    .end-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .end-btn { padding: 13px 28px; border: none; border-radius: 100px; font-family: var(--font); font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; transition: transform .15s; }
+    .end-btn:hover { transform: scale(1.05); }
+    .end-btn.primary   { background: var(--orange); color: white; box-shadow: 0 4px 18px rgba(247,136,47,.35); }
+    .end-btn.secondary { background: var(--white);  color: var(--dark); box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+<div class="cfw" id="cfwrap"></div>
+
+<!-- ── START ── -->
+<div id="start-screen" class="screen active">
+  <div class="s-icon">⭐</div>
+  <h1 class="s-title">בלי <span>לספור</span></h1>
+  <p class="s-sub">תסתכל מהר — וספר בראש, בלי לספור אחד אחד!</p>
+  <div class="info-box">
+    <p>יופיעו עצמים לשנייה קצרה.</p>
+    <p>ברגע שהם נעלמים — <strong>כמה היו?</strong></p>
+    <p><strong>10 סיבובים</strong>, מספרים 1 עד 10.</p>
+  </div>
+  <button class="start-btn" onclick="startGame()">מוכן! ▶</button>
+</div>
+
+<!-- ── GAME ── -->
+<div id="game-screen" class="screen">
+  <div class="progress-row">
+    <div class="prog-dots" id="pdots"></div>
+    <div class="prog-label" id="plabel"></div>
+  </div>
+
+  <div class="flash-card" id="flash-card">
+    <div id="obj-container"></div>
+  </div>
+
+  <div class="answer-grid" id="ans-grid" style="display:none"></div>
+
+  <div class="fb-row">
+    <span class="fb-text" id="fb"></span>
+  </div>
+</div>
+
+<!-- ── END ── -->
+<div id="end-screen" class="screen">
+  <span class="end-icon"  id="e-icon">🏆</span>
+  <h1 class="end-title"  id="e-title">כל הכבוד!</h1>
+  <p  class="end-msg"    id="e-msg"></p>
+  <div class="score-card">
+    <div class="score-big" id="e-score">0</div>
+    <div class="score-lbl">מתוך 10</div>
+    <div class="result-row" id="e-dots"></div>
+  </div>
+  <div class="teacher-note">
+    <div class="tn-title">📋 הערה למורה</div>
+    <p class="tn-body" id="e-note"></p>
+  </div>
+  <div class="end-btns">
+    <button class="end-btn primary"   onclick="startGame()">🔄 שחק שוב</button>
+    <a      class="end-btn secondary" href="index.html">← חזרה</a>
+  </div>
+</div>
+
+<script>
+  const OBJECTS = ['🦕','🚗','⭐','🍎','🐟','🌸','🦋','🐢','🎈','❤️'];
+
+  // Canonical dice positions [left%, top%] — percentages within a relative container
+  const DICE = {
+    1: [[50,50]],
+    2: [[28,35],[72,65]],
+    3: [[22,22],[50,50],[78,78]],
+    4: [[25,25],[75,25],[25,75],[75,75]],
+    5: [[25,25],[75,25],[50,50],[25,75],[75,75]]
+  };
+
+  let nums = [], roundIdx = 0, score = 0;
+  let results = []; // {n, ok}
+  let flashTimer = null, answered = false;
+
+  function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+  function scr(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+  function startGame() {
+    nums = shuffle([1,2,3,4,5,6,7,8,9,10]);
+    roundIdx = 0; score = 0; results = [];
+    scr('game-screen');
+    showRound();
+  }
+
+  function showRound() {
+    answered = false;
+    clearTimeout(flashTimer);
+    const n = nums[roundIdx];
+    const obj = OBJECTS[Math.floor(Math.random() * OBJECTS.length)];
+
+    // progress
+    document.getElementById('pdots').innerHTML = nums.map((_,i)=>{
+      let c='pdot'; if(i<roundIdx)c+=' done'; if(i===roundIdx)c+=' current';
+      return `<div class="${c}"></div>`;
+    }).join('');
+    document.getElementById('plabel').textContent = `${roundIdx+1} / 10`;
+
+    // show objects
+    const cont = document.getElementById('obj-container');
+    cont.innerHTML = '';
+    cont.appendChild(buildObjects(n, obj));
+
+    const card = document.getElementById('flash-card');
+    card.classList.add('pulsing');
+    setTimeout(()=>card.classList.remove('pulsing'),350);
+
+    document.getElementById('ans-grid').style.display = 'none';
+    document.getElementById('fb').className = 'fb-text';
+
+    // flash duration
+    flashTimer = setTimeout(() => {
+      // fade out
+      const area = cont.querySelector('.obj-area');
+      if(area) area.classList.add('hide-objs');
+      setTimeout(() => {
+        cont.innerHTML = '';
+        showAnswers(n);
+      }, 200);
+    }, 1500);
+  }
+
+  function buildObjects(n, obj) {
+    const size = n <= 5 ? 76 : 54;
+    const area = document.createElement('div');
+    area.className = 'obj-area';
+
+    if (n <= 5) {
+      area.style.width = '260px';
+      area.style.height = '190px';
+      DICE[n].forEach(([lp, tp], i) => {
+        const el = document.createElement('span');
+        el.className = 'obj';
+        el.textContent = obj;
+        el.style.fontSize = size + 'px';
+        el.style.left = `calc(${lp}% - ${size/2}px)`;
+        el.style.top  = `calc(${tp}% - ${size/2}px)`;
+        el.style.animationDelay = (i * 0.04) + 's';
+        area.appendChild(el);
+      });
+    } else {
+      // Two groups: left=5, right=(n-5)
+      area.style.display = 'flex';
+      area.style.alignItems = 'center';
+      area.style.gap = '0';
+      area.style.width = '300px';
+      area.style.height = '190px';
+
+      const makeGroup = (count, offsetIdx) => {
+        const g = document.createElement('div');
+        g.style.cssText = 'flex:1; position:relative; height:100%;';
+        DICE[count].forEach(([lp, tp], i) => {
+          const el = document.createElement('span');
+          el.className = 'obj';
+          el.textContent = obj;
+          el.style.fontSize = size + 'px';
+          el.style.left = `calc(${lp}% - ${size/2}px)`;
+          el.style.top  = `calc(${tp}% - ${size/2}px)`;
+          el.style.animationDelay = ((offsetIdx + i) * 0.04) + 's';
+          g.appendChild(el);
+        });
+        return g;
+      };
+
+      area.appendChild(makeGroup(5, 0));
+
+      const divider = document.createElement('div');
+      divider.style.cssText = 'width:3px; height:60%; background:rgba(0,0,0,0.08); border-radius:2px; align-self:center; flex-shrink:0;';
+      area.appendChild(divider);
+
+      area.appendChild(makeGroup(n - 5, 5));
+    }
+
+    return area;
+  }
+
+  function showAnswers(n) {
+    const grid = document.getElementById('ans-grid');
+    const opts = getOptions(n, 1, 10);
+    grid.innerHTML = opts.map(v =>
+      `<button class="ans-btn" onclick="handleAnswer(${v},${n})">${v}</button>`
+    ).join('');
+    grid.style.display = 'grid';
+  }
+
+  function getOptions(n, min, max) {
+    const s = new Set([n]);
+    const pool = shuffle(Array.from({length: max-min+1}, (_,i)=>i+min).filter(v=>v!==n));
+    while(s.size < 4 && pool.length) s.add(pool.shift());
+    return shuffle([...s]);
+  }
+
+  function handleAnswer(chosen, n) {
+    if (answered) return;
+    answered = true;
+    document.querySelectorAll('.ans-btn').forEach(b => b.disabled = true);
+
+    const ok = chosen === n;
+    if (ok) score++;
+    results.push({ n, ok });
+
+    document.querySelectorAll('.ans-btn').forEach(b => {
+      const v = parseInt(b.textContent);
+      if (v === chosen) b.classList.add(ok ? 'ok' : 'bad');
+      if (!ok && v === n) b.classList.add('reveal');
+    });
+
+    const fb = document.getElementById('fb');
+    fb.textContent = ok ? '✓ נכון! 🌟' : `✗ היו ${n}`;
+    fb.className = 'fb-text show ' + (ok ? 'hit' : 'miss');
+
+    if (ok && roundIdx === nums.length - 1) confetti();
+
+    setTimeout(() => {
+      roundIdx++;
+      if (roundIdx < nums.length) showRound();
+      else showEnd();
+    }, ok ? 900 : 1500);
+  }
+
+  function showEnd() {
+    const pct = score / 10;
+    let icon, title, msg, note;
+    if      (pct >= 0.9) { icon='🏆'; title='מדהים!';          msg='סוביטציה מושלמת!';        note='אופיר מזהה כמויות 1-10 מיידית — אפשר לנסות את משחק "עד 20" בביטחון.'; }
+    else if (pct >= 0.7) { icon='🌟'; title='כל הכבוד!';       msg='כמעט מושלם';              note='טוב מאוד. כדאי לחזק את הכמויות שנפלו — במיוחד 6-10 עם שתי קבוצות.'; }
+    else if (pct >= 0.5) { icon='💪'; title='בדרך הנכונה!';    msg='עוד קצת ונצליח';          note='כדאי לתרגל עם חפצים פיזיים: "כמה אצבעות אני מראה?" — מהר ובלי לספור.'; }
+    else                  { icon='🔁'; title='ממשיכים לתרגל';  msg='הסוביטציה בבנייה';        note='מוקדם לאתר הדיגיטלי — מומלץ לתרגל ראשית עם קלפים, קוביות ואצבעות ביד.'; }
+
+    document.getElementById('e-icon').textContent  = icon;
+    document.getElementById('e-title').textContent = title;
+    document.getElementById('e-msg').textContent   = msg;
+    document.getElementById('e-score').textContent = score;
+    document.getElementById('e-note').textContent  = note;
+
+    document.getElementById('e-dots').innerHTML = results.map(r =>
+      `<div class="rr-dot ${r.ok?'ok':'bad'}" title="${r.n}">${r.n}</div>`
+    ).join('');
+
+    if (pct >= 0.9) confetti();
+    scr('end-screen');
+  }
+
+  function confetti() {
+    const wrap = document.getElementById('cfwrap');
+    const cols = ['#F7882F','#52C97E','#F9C937','#9B84EC','#2BBFBF','#F06292'];
+    for(let i=0;i<45;i++){
+      const el=document.createElement('div'); el.className='cp';
+      el.style.cssText=`left:${Math.random()*100}%;top:-10px;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;background:${cols[Math.floor(Math.random()*cols.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${1.2+Math.random()*1.4}s;animation-delay:${Math.random()*0.4}s;`;
+      wrap.appendChild(el); setTimeout(()=>el.remove(),3000);
+    }
+  }
+</script>
+</body>
+</html>

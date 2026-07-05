@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מארגנים מספרים</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #FEF6E4;
+      --white:  #FFFFFF;
+      --dark:   #1C1C2E;
+      --text:   #3A3A4A;
+      --muted:  #888899;
+      --green:  #52C97E;
+      --yellow: #F9C937;
+      --shadow: 0 6px 30px rgba(0,0,0,0.08);
+      --font:   'Rubik', sans-serif;
+    }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 10% 20%, rgba(82,201,126,0.09) 0%, transparent 50%),
+        radial-gradient(circle at 88% 78%, rgba(249,201,55,0.07) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      min-height: 100vh;
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 60px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 440px; }
+    .screen.active { display: flex; animation: fadeUp .3s ease both; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── START ── */
+    .s-icon  { font-size: 3.6rem; margin-bottom: 14px; }
+    .s-title { font-size: 2.2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .s-title span { color: var(--green); }
+    .s-sub   { font-size: 1rem; color: var(--muted); text-align: center; margin-bottom: 24px; line-height: 1.6; }
+    .info-box { background: var(--white); border-radius: 18px; padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 26px; width: 100%; }
+    .info-box p { font-size: .95rem; line-height: 1.75; color: var(--text); margin-bottom: 6px; }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box strong { color: var(--green); }
+    .start-btn {
+      background: var(--green); color: white; border: none; border-radius: 100px;
+      padding: 15px 46px; font-family: var(--font); font-size: 1.15rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 6px 24px rgba(82,201,126,.35);
+      transition: transform .15s;
+    }
+    .start-btn:hover { transform: scale(1.05); }
+
+    /* ── GAME HEADER ── */
+    .g-header { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .g-round  { font-size: .85rem; font-weight: 700; color: var(--muted); }
+    .prog-row { display: flex; gap: 7px; }
+    .pdot { width: 11px; height: 11px; border-radius: 50%; background: rgba(0,0,0,0.1); transition: background .2s; }
+    .pdot.done    { background: var(--green); }
+    .pdot.current { background: rgba(82,201,126,0.55); transform: scale(1.25); }
+
+    /* ── GAME CARD ── */
+    .game-card {
+      background: var(--white);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* number row */
+    .num-row {
+      display: flex; align-items: baseline; justify-content: center;
+      gap: 10px; padding: 16px 20px 6px;
+    }
+    .num-display { font-size: 3.8rem; font-weight: 900; color: var(--dark); line-height: 1; }
+    .num-hint    { font-size: .9rem; font-weight: 700; color: var(--muted); }
+
+    /* rep indicator */
+    .rep-row { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 20px 12px; }
+    .rep-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: rgba(82,201,126,0.18); border: 2px solid rgba(82,201,126,0.35);
+      transition: background .2s, border-color .2s;
+    }
+    .rep-dot.rep-active   { background: var(--green); border-color: var(--green); }
+    .rep-dot.rep-done     { background: rgba(82,201,126,0.42); border-color: var(--green); }
+    .rep-label { font-size: .8rem; font-weight: 700; color: var(--muted); }
+
+    /* grid area */
+    .grid-wrap { padding: 0 20px; display: flex; justify-content: center; }
+    .grid-area {
+      position: relative;
+      background: rgba(82,201,126,0.03);
+      border: 2px dashed rgba(82,201,126,0.22);
+      border-radius: 16px;
+    }
+    .gdot {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.09);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    .gc {
+      position: absolute;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 2px 8px rgba(82,201,126,.38);
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      touch-action: none;
+      transition: box-shadow .1s;
+    }
+    .gc:active { cursor: grabbing; }
+    @keyframes snapPop {
+      0%  { transform: translate(-50%,-50%) scale(0.5); opacity:.6; }
+      65% { transform: translate(-50%,-50%) scale(1.18); opacity:1; }
+      100%{ transform: translate(-50%,-50%) scale(1); }
+    }
+    .gc.snap { animation: snapPop .22s cubic-bezier(.175,.885,.32,1.275) both; }
+
+    /* tray */
+    .tray-wrap { padding: 12px 20px 8px; }
+    .tray-hint { font-size: .72rem; font-weight: 700; color: var(--muted); text-align: center; margin-bottom: 8px; }
+    .tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 46px; }
+    .tc {
+      border-radius: 50%;
+      background: rgba(82,201,126,0.15);
+      border: 2.5px solid var(--green);
+      cursor: grab;
+      touch-action: none;
+      flex-shrink: 0;
+      transition: transform .1s, background .1s;
+    }
+    .tc:active { transform: scale(1.08); cursor: grabbing; }
+    .ts {
+      border-radius: 50%;
+      border: 2px dashed rgba(82,201,126,0.28);
+      background: transparent;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    /* done button */
+    .done-wrap { padding: 8px 20px 18px; display: flex; justify-content: center; }
+    .done-btn {
+      background: var(--green); color: white; border: none; border-radius: 100px;
+      padding: 13px 40px; font-family: var(--font); font-size: 1rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 18px rgba(82,201,126,.35);
+      transition: transform .15s, opacity .15s;
+    }
+    .done-btn:hover:not(:disabled) { transform: scale(1.05); }
+    .done-btn:disabled { opacity: .3; cursor: default; }
+
+    /* ── VOTE SCREEN ── */
+    .vote-q {
+      font-size: 1.2rem; font-weight: 800; color: var(--dark);
+      text-align: center; margin-bottom: 20px; line-height: 1.45;
+    }
+    .vote-q span { color: var(--green); font-size: 1.6rem; }
+    .vote-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 22px; }
+    .vote-card {
+      background: var(--white); border-radius: 16px; padding: 10px 10px 8px;
+      box-shadow: var(--shadow); cursor: pointer;
+      border: 3px solid transparent;
+      transition: border-color .2s, transform .15s, box-shadow .2s;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .vote-card:hover { transform: scale(1.04); }
+    .vote-card.selected { border-color: var(--green); box-shadow: 0 0 0 4px rgba(82,201,126,.2); }
+    .vote-label { font-size: .72rem; font-weight: 700; color: var(--muted); }
+    .mini-grid { position: relative; }
+
+    .next-btn {
+      background: var(--green); color: white; border: none; border-radius: 100px;
+      padding: 14px 44px; font-family: var(--font); font-size: 1rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 18px rgba(82,201,126,.35);
+      transition: transform .15s;
+    }
+    .next-btn:hover { transform: scale(1.05); }
+
+    /* ── END ── */
+    .end-icon  { font-size: 4rem; display: block; text-align: center; margin-bottom: 12px; }
+    .end-title { font-size: 2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .end-msg   { font-size: 1rem; font-weight: 700; color: var(--green); text-align: center; margin-bottom: 24px; }
+    .score-card { background: var(--white); border-radius: 22px; padding: 22px 28px; box-shadow: var(--shadow); width: 100%; margin-bottom: 20px; }
+    .score-card-title { font-size: .9rem; font-weight: 700; color: var(--muted); margin-bottom: 14px; }
+    .practiced-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pl-item { background: rgba(82,201,126,0.1); border: 1.5px solid rgba(82,201,126,0.3); border-radius: 100px; padding: 5px 14px; font-size: .88rem; font-weight: 700; color: var(--dark); }
+    .teacher-note { background: #FFFBEC; border: 2px dashed var(--yellow); border-radius: 16px; padding: 18px 22px; margin-bottom: 24px; width: 100%; }
+    .tn-title { font-size: .78rem; font-weight: 700; color: #C8A800; letter-spacing: .06em; margin-bottom: 8px; }
+    .tn-body  { font-size: .95rem; color: var(--text); line-height: 1.65; }
+    .end-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .end-btn  { padding: 13px 28px; border: none; border-radius: 100px; font-family: var(--font); font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; transition: transform .15s; }
+    .end-btn:hover { transform: scale(1.05); }
+    .end-btn.primary   { background: var(--green); color: white; box-shadow: 0 4px 18px rgba(82,201,126,.35); }
+    .end-btn.secondary { background: var(--white); color: var(--dark); box-shadow: var(--shadow); }
+
+    /* drag ghost */
+    #drag-ghost {
+      position: fixed;
+      border-radius: 50%;
+      background: var(--green);
+      opacity: .82;
+      pointer-events: none;
+      z-index: 9999;
+      transform: scale(1.18);
+      box-shadow: 0 4px 18px rgba(82,201,126,.55);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div id="drag-ghost"></div>
+
+<!-- ── START ── -->
+<div id="start-screen" class="screen active">
+  <div class="s-icon">🎯</div>
+  <h1 class="s-title">מארגנים <span>מספרים</span></h1>
+  <p class="s-sub">כמה דרכים יש לראות את אותו מספר?</p>
+  <div class="info-box">
+    <p>תראה מספר — ועכשיו <strong>גרור עיגולים לגריד</strong>.</p>
+    <p>נסה <strong>3 דרכים שונות</strong> לארגן אותם.</p>
+    <p>בסוף תבחר את הדרך שהכי <strong>מסבירה לך</strong> את המספר!</p>
+  </div>
+  <button class="start-btn" onclick="startGame()">בואו נארגן! 🎯</button>
+</div>
+
+<!-- ── GAME ── -->
+<div id="game-screen" class="screen">
+  <div class="g-header">
+    <div class="prog-row" id="pdots"></div>
+    <div class="g-round"  id="g-round">מספר 1 מתוך 6</div>
+  </div>
+  <div class="game-card">
+    <div class="num-row">
+      <div class="num-display" id="num-display">7</div>
+      <div class="num-hint">עיגולים</div>
+    </div>
+    <div class="rep-row" id="rep-row"></div>
+    <div class="grid-wrap">
+      <div class="grid-area" id="grid-area"></div>
+    </div>
+    <div class="tray-wrap">
+      <div class="tray-hint">גרור עיגולים מהטריי אל הגריד ↑</div>
+      <div class="tray" id="tray"></div>
+    </div>
+    <div class="done-wrap">
+      <button class="done-btn" id="done-btn" disabled onclick="saveRep()">סיימתי ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── VOTE ── -->
+<div id="vote-screen" class="screen">
+  <p class="vote-q">
+    איזה ייצוג הכי מסביר לך<br>מה זה <span id="vote-num">7</span>?
+  </p>
+  <div class="vote-row" id="vote-row"></div>
+  <button class="next-btn" id="next-btn" style="display:none" onclick="nextNumber()">הבא ←</button>
+</div>
+
+<!-- ── END ── -->
+<div id="end-screen" class="screen">
+  <span class="end-icon">🎯</span>
+  <h1 class="end-title">כל הכבוד!</h1>
+  <p  class="end-msg">ראינו כל מספר ב-3 דרכים!</p>
+  <div class="score-card">
+    <div class="score-card-title">המספרים שארגנו 🔵</div>
+    <div class="practiced-list" id="practiced-list"></div>
+  </div>
+  <div class="teacher-note">
+    <div class="tn-title">📋 הערה למורה</div>
+    <p class="tn-body" id="e-note"></p>
+  </div>
+  <div class="end-btns">
+    <button class="end-btn primary"   onclick="startGame()">🔄 שחק שוב</button>
+    <a      class="end-btn secondary" href="index.html">← חזרה לאתר</a>
+  </div>
+</div>
+
+<script>
+  /* ── Constants ── */
+  const POOL   = [3,4,5,6,7,8,9,10];
+  const G_NUMS = 6;
+  const REPS   = 3;
+
+  // Full grid
+  const COLS  = 5, ROWS = 4;
+  const STEP  = 48;    // px between dot centers
+  const CSIZE = 38;    // circle diameter
+  const GPADX = 22;    // horizontal inner padding (grid-area)
+  const GPADY = 16;    // vertical inner padding
+  const SNAP  = 28;    // snap radius (px, circle center to dot center)
+
+  // Mini-grid (vote)
+  const MS  = 17;   // mini step
+  const MC  = 13;   // mini circle size
+  const MPX = 9;    // mini pad x
+  const MPY = 7;    // mini pad y
+
+  /* ── State ── */
+  let gameNums      = [];
+  let numIdx        = 0;
+  let repIdx        = 0;
+  let arrangements  = [];  // [repIdx] → [{col,row}, ...]
+  let circleOnGrid  = {};  // circleId → {col,row}
+  let gridOccupied  = {};  // "col,row" → circleId
+  let draggingId    = null;
+  let practicedNums = [];
+
+  /* ── Helpers ── */
+  function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+  function scr(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+  /* ── Start game ── */
+  function startGame() {
+    gameNums      = shuffle([...POOL]).slice(0, G_NUMS).sort((a,b)=>a-b);
+    numIdx        = 0;
+    practicedNums = [];
+    startNumber();
+  }
+
+  /* ── Start number ── */
+  function startNumber() {
+    repIdx       = 0;
+    arrangements = [[],[],[]];
+    circleOnGrid = {};
+    gridOccupied = {};
+    updateProgress();
+    scr('game-screen');
+    renderRound();
+  }
+
+  function updateProgress() {
+    document.getElementById('pdots').innerHTML = Array.from({length: G_NUMS}, (_, i) => {
+      let c = 'pdot'; if (i < numIdx) c += ' done'; if (i === numIdx) c += ' current';
+      return `<div class="${c}"></div>`;
+    }).join('');
+    document.getElementById('g-round').textContent = `מספר ${numIdx+1} מתוך ${G_NUMS}`;
+  }
+
+  /* ── Render round ── */
+  function renderRound() {
+    const n = gameNums[numIdx];
+    document.getElementById('num-display').textContent = n;
+    renderRepRow();
+    renderGrid();
+    renderTray();
+    updateDoneBtn();
+  }
+
+  /* ── Rep indicator ── */
+  function renderRepRow() {
+    let html = '';
+    for (let r = 0; r < REPS; r++) {
+      let c = 'rep-dot';
+      if (r < repIdx)  c += ' rep-done';
+      if (r === repIdx) c += ' rep-active';
+      html += `<div class="${c}"></div>`;
+    }
+    html += `<span class="rep-label">ייצוג ${repIdx+1} מתוך ${REPS}</span>`;
+    document.getElementById('rep-row').innerHTML = html;
+  }
+
+  /* ── Grid ── */
+  function renderGrid(newlyPlacedId = null) {
+    const ga = document.getElementById('grid-area');
+    const gw = GPADX*2 + (COLS-1)*STEP + CSIZE;
+    const gh = GPADY*2 + (ROWS-1)*STEP + CSIZE;
+    ga.style.width  = gw + 'px';
+    ga.style.height = gh + 'px';
+    ga.innerHTML = '';
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const dot = document.createElement('div');
+        dot.className = 'gdot';
+        dot.style.cssText = `width:8px;height:8px;left:${GPADX+c*STEP}px;top:${GPADY+r*STEP}px;`;
+        ga.appendChild(dot);
+      }
+    }
+
+    for (const [id, pos] of Object.entries(circleOnGrid)) {
+      const el = document.createElement('div');
+      el.className = 'gc' + (parseInt(id) === newlyPlacedId ? ' snap' : '');
+      el.style.cssText = `width:${CSIZE}px;height:${CSIZE}px;left:${GPADX+pos.col*STEP}px;top:${GPADY+pos.row*STEP}px;`;
+      el.dataset.cid = id;
+      el.addEventListener('pointerdown', e => startDrag(e, parseInt(id)));
+      ga.appendChild(el);
+    }
+  }
+
+  /* ── Tray ── */
+  function renderTray() {
+    const n    = gameNums[numIdx];
+    const tray = document.getElementById('tray');
+    tray.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('div');
+      if (circleOnGrid[i] !== undefined) {
+        el.className  = 'ts';
+        el.style.cssText = `width:${CSIZE}px;height:${CSIZE}px;`;
+      } else {
+        el.className  = 'tc';
+        el.style.cssText = `width:${CSIZE}px;height:${CSIZE}px;`;
+        el.dataset.cid = i;
+        el.addEventListener('pointerdown', e => startDrag(e, i));
+      }
+      tray.appendChild(el);
+    }
+  }
+
+  /* ── Done button ── */
+  function updateDoneBtn() {
+    const n = gameNums[numIdx];
+    document.getElementById('done-btn').disabled = (Object.keys(circleOnGrid).length < n);
+  }
+
+  /* ── Drag ── */
+  function startDrag(e, id) {
+    e.preventDefault();
+    if (draggingId !== null) return;
+    draggingId = id;
+
+    // lift off grid
+    if (circleOnGrid[id]) {
+      const {col, row} = circleOnGrid[id];
+      delete gridOccupied[`${col},${row}`];
+      delete circleOnGrid[id];
+    }
+
+    const ghost = document.getElementById('drag-ghost');
+    ghost.style.width  = CSIZE + 'px';
+    ghost.style.height = CSIZE + 'px';
+    ghost.style.display = 'block';
+    positionGhost(e);
+
+    renderGrid();
+    renderTray();
+    updateDoneBtn();
+
+    document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('pointerup',   onPointerUp, {once: true});
+  }
+
+  function onPointerMove(e) { positionGhost(e); }
+
+  function positionGhost(e) {
+    const g = document.getElementById('drag-ghost');
+    g.style.left = (e.clientX - CSIZE/2) + 'px';
+    g.style.top  = (e.clientY - CSIZE/2) + 'px';
+  }
+
+  function onPointerUp(e) {
+    document.removeEventListener('pointermove', onPointerMove);
+    document.getElementById('drag-ghost').style.display = 'none';
+
+    if (draggingId === null) return;
+    const id = draggingId;
+    draggingId = null;
+
+    const ga   = document.getElementById('grid-area');
+    const rect = ga.getBoundingClientRect();
+    const px   = e.clientX - rect.left;
+    const py   = e.clientY - rect.top;
+
+    let bestDist = SNAP, snapC = -1, snapR = -1;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const key  = `${c},${r}`;
+        if (gridOccupied[key] !== undefined) continue;
+        const dist = Math.hypot(px - (GPADX + c*STEP), py - (GPADY + r*STEP));
+        if (dist < bestDist) { bestDist = dist; snapC = c; snapR = r; }
+      }
+    }
+
+    if (snapC >= 0) {
+      circleOnGrid[id]              = {col: snapC, row: snapR};
+      gridOccupied[`${snapC},${snapR}`] = id;
+      renderGrid(id);
+    } else {
+      renderGrid();
+    }
+    renderTray();
+    updateDoneBtn();
+  }
+
+  /* ── Save representation ── */
+  function saveRep() {
+    const btn = document.getElementById('done-btn');
+    btn.disabled = true;
+    btn.textContent = '✓ שמרנו!';
+    btn.style.background = 'var(--dark)';
+
+    arrangements[repIdx] = Object.values(circleOnGrid).map(p => ({...p}));
+
+    setTimeout(() => {
+      btn.textContent = 'סיימתי ✓';
+      btn.style.background = '';
+
+      repIdx++;
+      if (repIdx < REPS) {
+        circleOnGrid = {};
+        gridOccupied = {};
+        renderRound();
+      } else {
+        showVote();
+      }
+    }, 480);
+  }
+
+  /* ── Vote screen ── */
+  function showVote() {
+    const n = gameNums[numIdx];
+    document.getElementById('vote-num').textContent = n;
+    document.getElementById('next-btn').style.display = 'none';
+
+    const row = document.getElementById('vote-row');
+    row.innerHTML = '';
+
+    arrangements.forEach((arr, ri) => {
+      const card = document.createElement('div');
+      card.className = 'vote-card';
+
+      const lbl = document.createElement('div');
+      lbl.className   = 'vote-label';
+      lbl.textContent = `ייצוג ${ri+1}`;
+
+      card.appendChild(lbl);
+      card.appendChild(buildMiniGrid(arr));
+      card.addEventListener('click', () => pickVote(ri));
+      row.appendChild(card);
+    });
+
+    scr('vote-screen');
+  }
+
+  function buildMiniGrid(arr) {
+    const gw = MPX*2 + (COLS-1)*MS + MC;
+    const gh = MPY*2 + (ROWS-1)*MS + MC;
+    const mg = document.createElement('div');
+    mg.className = 'mini-grid';
+    mg.style.cssText = `width:${gw}px;height:${gh}px;`;
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const d = document.createElement('div');
+        d.style.cssText = `position:absolute;width:4px;height:4px;border-radius:50%;background:rgba(0,0,0,0.1);left:${MPX+c*MS}px;top:${MPY+r*MS}px;transform:translate(-50%,-50%);`;
+        mg.appendChild(d);
+      }
+    }
+
+    arr.forEach(pos => {
+      const el = document.createElement('div');
+      el.style.cssText = `position:absolute;width:${MC}px;height:${MC}px;border-radius:50%;background:var(--green);left:${MPX+pos.col*MS}px;top:${MPY+pos.row*MS}px;transform:translate(-50%,-50%);`;
+      mg.appendChild(el);
+    });
+
+    return mg;
+  }
+
+  function pickVote(ri) {
+    document.querySelectorAll('.vote-card').forEach((c, i) => c.classList.toggle('selected', i === ri));
+    document.getElementById('next-btn').style.display = 'flex';
+  }
+
+  /* ── Next number ── */
+  function nextNumber() {
+    practicedNums.push(gameNums[numIdx]);
+    numIdx++;
+    if (numIdx < G_NUMS) {
+      startNumber();
+    } else {
+      showEnd();
+    }
+  }
+
+  /* ── End ── */
+  function showEnd() {
+    document.getElementById('e-note').textContent =
+      'שימו לב לאילו ייצוגים אופיר בחר — הם מגלים את אסטרטגיית החשיבה שלו. ייצוגי 5 כבסיס (כמו בקוביית משחק: 4+1 או 3+2) הם הכי חזקים לאריתמטיקה. כדאי לשאול: "למה בחרת דווקא את זה?"';
+    document.getElementById('practiced-list').innerHTML =
+      practicedNums.map(x => `<div class="pl-item">${x}</div>`).join('');
+    confetti();
+    scr('end-screen');
+  }
+
+  /* ── Confetti ── */
+  function confetti() {
+    const cols = ['#52C97E','#F9C937','#F7882F','#9B84EC','#2BBFBF','#F06292'];
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:8888;';
+    document.body.appendChild(wrap);
+    for (let i = 0; i < 50; i++) {
+      const el = document.createElement('div');
+      el.style.cssText = `position:absolute;left:${Math.random()*100}%;top:-10px;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;background:${cols[Math.floor(Math.random()*cols.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation:fall ${1.2+Math.random()*1.5}s linear ${Math.random()*.4}s forwards;`;
+      wrap.appendChild(el);
+    }
+    const st = document.createElement('style');
+    st.textContent = '@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:0}}';
+    document.head.appendChild(st);
+    setTimeout(() => { wrap.remove(); st.remove(); }, 3200);
+  }
+</script>
+</body>
+</html>

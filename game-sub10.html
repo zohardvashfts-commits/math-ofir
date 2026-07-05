@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>חזרה הביתה ל-10</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #FEF6E4;
+      --white:  #FFFFFF;
+      --dark:   #1C1C2E;
+      --text:   #3A3A4A;
+      --muted:  #888899;
+      --orange: #F7882F;
+      --teal:   #2BBFBF;
+      --green:  #52C97E;
+      --red:    #F06292;
+      --yellow: #F9C937;
+      --purple: #9B84EC;
+      --shadow: 0 6px 30px rgba(0,0,0,0.08);
+      --font:   'Rubik', sans-serif;
+    }
+    body {
+      font-family: var(--font); background: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 22%, rgba(155,132,236,0.1) 0%, transparent 50%),
+        radial-gradient(circle at 86% 76%, rgba(43,191,191,0.07) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      min-height: 100vh; direction: rtl;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 20px 16px 60px;
+    }
+    .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 440px; }
+    .screen.active { display: flex; animation: fadeUp .3s ease both; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── START ── */
+    .s-icon  { font-size: 3.6rem; margin-bottom: 14px; }
+    .s-title { font-size: 2.2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .s-title span { color: var(--purple); }
+    .s-sub   { font-size: 1rem; color: var(--muted); text-align: center; margin-bottom: 24px; line-height: 1.6; }
+    .info-box { background: var(--white); border-radius: 18px; padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 22px; width: 100%; }
+    .info-box p { font-size: .95rem; line-height: 1.8; color: var(--text); margin-bottom: 4px; }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box strong { color: var(--purple); }
+    .info-box em { color: var(--green); font-style: normal; font-weight: 700; }
+
+    .mode-label { font-size: .88rem; font-weight: 700; color: var(--muted); margin-bottom: 12px; }
+    .mode-cards { display: flex; gap: 10px; width: 100%; }
+    .mode-card {
+      flex: 1; background: var(--white); border-radius: 18px; padding: 16px 10px;
+      cursor: pointer; text-align: center; border: 2.5px solid transparent;
+      box-shadow: var(--shadow); transition: border-color .2s, transform .1s;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .mode-card:hover { transform: scale(1.04); }
+    .mc-icon  { font-size: 1.9rem; line-height: 1; }
+    .mc-title { font-size: .85rem; font-weight: 900; color: var(--dark); }
+    .mc-sub   { font-size: .68rem; color: var(--muted); line-height: 1.3; }
+
+    /* ── GAME HEADER ── */
+    .g-header { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .g-round  { font-size: .85rem; font-weight: 700; color: var(--muted); }
+    .prog-row { display: flex; gap: 6px; }
+    .pdot { width: 10px; height: 10px; border-radius: 50%; background: rgba(0,0,0,0.1); }
+    .pdot.done    { background: var(--green); }
+    .pdot.current { background: rgba(155,132,236,.65); transform: scale(1.25); }
+
+    /* ── GAME CARD ── */
+    .game-card { background: var(--white); border-radius: 24px; box-shadow: var(--shadow); width: 100%; overflow: hidden; }
+
+    /* problem row */
+    .problem-row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; padding: 18px 20px 8px; direction: ltr;
+    }
+    .prob-num { font-size: 2.4rem; font-weight: 900; line-height: 1; }
+    .prob-a   { color: var(--purple); }
+    .prob-b   { color: var(--orange); }
+    .eq-sym   { font-size: 2rem; font-weight: 900; color: var(--dark); }
+
+    /* hint */
+    .hint-text { font-size: .8rem; font-weight: 700; color: var(--muted); text-align: center; padding: 0 20px 6px; min-height: 22px; }
+
+    /* ── TWENTY-FRAME (zone a) ── */
+    .tf-wrap { padding: 6px 16px 8px; display: flex; flex-direction: column; gap: 5px; }
+    .tf-row  { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; direction: ltr; }
+    .tf-cell {
+      aspect-ratio: 1; border-radius: 7px;
+      background: rgba(0,0,0,0.045); border: 1.5px solid rgba(0,0,0,0.08);
+      transition: background .1s, border-color .1s;
+    }
+    .tf-cell.blue   { background: var(--teal);   border-color: transparent; }
+    .tf-cell.orange { background: var(--orange); border-color: transparent; }
+    .tf-cell.empty  { background: rgba(0,0,0,0.045); border-color: rgba(0,0,0,0.08); animation: emptyPop .18s ease; }
+    .tf-cell.pop    { animation: cellPop .22s cubic-bezier(.175,.885,.32,1.275) both; }
+    .tf-cell.home-glow { animation: homeGlowCell .55s ease; }
+    @keyframes cellPop    { 0%{transform:scale(0);opacity:0} 65%{transform:scale(1.22)} 100%{transform:scale(1);opacity:1} }
+    @keyframes emptyPop   { from{transform:scale(0.7);opacity:.3} to{transform:scale(1);opacity:1} }
+    @keyframes homeGlowCell { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1);box-shadow:0 0 8px rgba(43,191,191,.6)} }
+    .tf-divider { height: 2px; background: rgba(0,0,0,0.07); border-radius: 2px; margin: 0 2px; }
+
+    /* ── STEP INPUT ZONE (zones a, c) ── */
+    .step-zone {
+      padding: 12px 20px 16px; border-top: 2px dashed rgba(0,0,0,.07);
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .step-q { font-size: .9rem; font-weight: 700; color: var(--text); text-align: center; line-height: 1.5; }
+    .step-row { display: flex; align-items: center; gap: 10px; direction: ltr; }
+    .step-input {
+      font-family: var(--font); font-weight: 900; font-size: 2rem;
+      width: 68px; height: 60px; border: 3px solid #DDD; border-radius: 14px;
+      background: var(--bg); color: var(--dark); text-align: center; outline: none;
+      -moz-appearance: textfield; transition: border-color .2s;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .step-input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(155,132,236,.18); }
+    .step-input.ok  { border-color: var(--green); background: rgba(82,201,126,.08); }
+    .step-input.bad { border-color: var(--red); background: rgba(240,98,146,.08); animation: shake .3s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 45%{transform:translateX(6px)} 65%{transform:translateX(-4px)} 82%{transform:translateX(4px)} }
+    .step-btn {
+      background: var(--purple); color: white; border: none; border-radius: 100px;
+      padding: 12px 24px; font-family: var(--font); font-size: .9rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 14px rgba(155,132,236,.35);
+      transition: transform .15s, opacity .15s;
+    }
+    .step-btn:hover:not(:disabled) { transform: scale(1.05); }
+    .step-btn:disabled { opacity: .35; cursor: default; }
+
+    /* ── ZONE B: DECOMP ── */
+    .decomp-zone {
+      padding: 14px 20px 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      border-bottom: 2px dashed rgba(0,0,0,.07);
+    }
+    .decomp-intro { font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .decomp-row { display: flex; align-items: center; gap: 10px; direction: ltr; }
+    .decomp-block {
+      border-radius: 16px; padding: 10px 18px;
+      font-size: 1.6rem; font-weight: 900; line-height: 1;
+    }
+    .dc-ten  { background: rgba(43,191,191,.12); color: var(--teal); border: 2.5px solid rgba(43,191,191,.3); }
+    .dc-unit { background: rgba(247,136,47,.12); color: var(--orange); border: 2.5px solid rgba(247,136,47,.3); }
+    .decomp-plus { font-size: 1.6rem; font-weight: 900; color: var(--dark); }
+
+    /* ── ZONE B: HAMMER (reused from game-break10) ── */
+    .hammer-zone { padding: 14px 20px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .hammer-label { font-size: .88rem; font-weight: 700; color: var(--text); text-align: center; line-height: 1.6; }
+    .hammer-label em { color: var(--orange); font-style: normal; }
+    .hammer-card {
+      background: linear-gradient(135deg, #F7882F 0%, #e06018 100%);
+      color: white; border: none; border-radius: 22px; padding: 16px 32px;
+      display: flex; align-items: center; gap: 12px; cursor: pointer;
+      box-shadow: 0 8px 26px rgba(247,136,47,.45); user-select: none;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .hammer-card:hover { transform: scale(1.07) rotate(-4deg); box-shadow: 0 12px 36px rgba(247,136,47,.55); }
+    .hammer-card:active { transform: scale(0.93) rotate(-10deg); }
+    .hammer-card.smashing { animation: smashAnim .42s cubic-bezier(.36,.07,.19,.97) forwards; pointer-events: none; }
+    @keyframes smashAnim {
+      0%  {transform:scale(1) rotate(0);opacity:1}
+      18% {transform:scale(1.22) rotate(-14deg);opacity:1}
+      36% {transform:scale(0.88) rotate(10deg);opacity:1}
+      54% {transform:scale(1.12) rotate(-7deg);opacity:.8}
+      72% {transform:scale(0.65) rotate(12deg);opacity:.4}
+      100%{transform:scale(0) rotate(20deg);opacity:0}
+    }
+    .hc-num  { font-size: 3rem; font-weight: 900; line-height: 1; }
+    .hc-icon { font-size: 2rem; }
+
+    /* ── ZONE B: BREAK ── */
+    .break-zone { padding: 14px 20px 18px; display: none; flex-direction: column; align-items: center; gap: 14px; }
+    .break-label { font-size: .9rem; font-weight: 700; color: var(--text); text-align: center; }
+    .break-label em { color: var(--orange); font-style: normal; }
+    .pieces-row { display: flex; align-items: center; justify-content: center; gap: 10px; direction: ltr; }
+    .piece-card {
+      background: rgba(247,136,47,.08); border: 2.5px solid rgba(247,136,47,.3);
+      border-radius: 18px; padding: 10px 14px; min-width: 78px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      transition: border-color .25s, background .25s;
+    }
+    .piece-card.ok  { border-color: var(--green); background: rgba(82,201,126,.1); }
+    .piece-card.bad { border-color: var(--red); background: rgba(240,98,146,.1); animation: shake .32s ease; }
+    .piece-enter { animation: pieceIn .38s cubic-bezier(.175,.885,.32,1.275) both; }
+    .piece-enter.d1 { animation-delay: .04s; }
+    .piece-enter.d2 { animation-delay: .14s; }
+    @keyframes pieceIn { from{opacity:0;transform:scale(0.35) translateY(18px)} to{opacity:1;transform:scale(1) translateY(0)} }
+    .piece-lbl { font-size: .68rem; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.35; white-space: nowrap; }
+    .piece-input {
+      font-family: var(--font); font-weight: 900; text-align: center; font-size: 2.2rem;
+      width: 64px; height: 58px; border: none; background: transparent;
+      color: var(--orange); outline: none; -moz-appearance: textfield;
+    }
+    .piece-op    { font-size: 2rem; font-weight: 900; color: var(--dark); }
+    .break-total { font-size: 1.1rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+    .break-total em { color: var(--orange); font-style: normal; }
+    .check-btn {
+      background: var(--purple); color: white; border: none; border-radius: 100px;
+      padding: 12px 36px; font-family: var(--font); font-size: 1rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 18px rgba(155,132,236,.35);
+      transition: transform .15s, opacity .15s;
+    }
+    .check-btn:hover:not(:disabled) { transform: scale(1.05); }
+    .check-btn:disabled { opacity: .35; cursor: default; }
+
+    /* ── ZONE C: NUMBER LINE ── */
+    .zcwrap { padding: 14px 20px 6px; overflow-x: auto; }
+    .zc-trainrow { position: relative; height: 32px; margin-bottom: 2px; }
+    .nl-train { position: absolute; bottom: 0; font-size: 1.4rem; line-height: 1; transition: left .28s ease; }
+    .numline { display: flex; direction: ltr; }
+    .nl-stop { width: 38px; display: flex; flex-direction: column; align-items: center; gap: 3px; flex-shrink: 0; }
+    .nl-dot  { width: 13px; height: 13px; border-radius: 50%; background: rgba(0,0,0,0.1); transition: transform .2s; }
+    .nl-hdot { background: var(--green); }
+    .nl-lbl  { font-size: .7rem; font-weight: 700; color: var(--muted); }
+    .nl-hlbl { color: var(--green); font-size: .75rem; }
+    .nl-home.celebrating .nl-hdot { animation: homeGlow .55s ease; }
+    @keyframes homeGlow { 0%,100%{transform:scale(1)} 50%{transform:scale(1.6);box-shadow:0 0 10px rgba(82,201,126,.7)} }
+
+    /* ── RESULT ZONE (shared) ── */
+    .res-zone {
+      padding: 10px 20px 16px; border-top: 2px dashed rgba(0,0,0,.07);
+      display: none; flex-direction: column; align-items: center;
+      animation: fadeUp .3s ease both;
+    }
+    .res-eq { font-size: 1rem; font-weight: 800; color: var(--dark); direction: ltr; text-align: center; line-height: 1.9; }
+    .re-a    { color: var(--purple); font-size: 1.05rem; }
+    .re-ten  { color: var(--green); font-size: 1.2rem; font-weight: 900; }
+    .re-s    { color: var(--orange); }
+    .re-ans  { color: var(--purple); font-size: 1.4rem; font-weight: 900; }
+
+    /* confetti + end */
+    .cfw { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9000; }
+    .cp  { position: absolute; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { to{transform:translateY(110vh) rotate(720deg);opacity:0} }
+    .end-icon  { font-size: 4rem; display: block; text-align: center; margin-bottom: 12px; }
+    .end-title { font-size: 2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .end-msg   { font-size: 1rem; font-weight: 700; color: var(--purple); text-align: center; margin-bottom: 24px; }
+    .score-card { background: var(--white); border-radius: 22px; padding: 22px 28px; box-shadow: var(--shadow); width: 100%; margin-bottom: 20px; }
+    .score-card-title { font-size: .9rem; font-weight: 700; color: var(--muted); margin-bottom: 14px; }
+    .results-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .res-item { border-radius: 100px; padding: 5px 14px; font-size: .88rem; font-weight: 700; background: rgba(155,132,236,0.1); border: 1.5px solid rgba(155,132,236,0.3); color: var(--dark); direction: ltr; }
+    .teacher-note { background: #FFFBEC; border: 2px dashed var(--yellow); border-radius: 16px; padding: 18px 22px; margin-bottom: 24px; width: 100%; }
+    .tn-title { font-size: .78rem; font-weight: 700; color: #C8A800; letter-spacing: .06em; margin-bottom: 8px; }
+    .tn-body  { font-size: .95rem; color: var(--text); line-height: 1.65; }
+    .end-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .end-btn  { padding: 13px 28px; border: none; border-radius: 100px; font-family: var(--font); font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; transition: transform .15s; }
+    .end-btn:hover { transform: scale(1.05); }
+    .end-btn.primary   { background: var(--purple); color: white; box-shadow: 0 4px 18px rgba(155,132,236,.4); }
+    .end-btn.secondary { background: var(--white); color: var(--dark); box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+<div class="cfw" id="cfwrap"></div>
+
+<!-- ── START ── -->
+<div id="start-screen" class="screen active">
+  <div class="s-icon">🏠</div>
+  <h1 class="s-title">חזרה <span>הביתה</span></h1>
+  <p class="s-sub">עוצרים ב-10 בדרך לתשובה</p>
+  <div class="info-box">
+    <p>13 − 5 = ?</p>
+    <p>קודם מורידים 3 → מגיעים ל-<em>10</em> (הבית!)</p>
+    <p>אחר כך מורידים עוד 2 → <strong>8</strong></p>
+  </div>
+  <p class="mode-label">בחרו איך לשחק:</p>
+  <div class="mode-cards">
+    <button class="mode-card" onclick="startGame('a')">
+      <span class="mc-icon">📦</span>
+      <span class="mc-title">מסגרת</span>
+      <span class="mc-sub">הסר ריבועים שלב שלב</span>
+    </button>
+    <button class="mode-card" onclick="startGame('b')">
+      <span class="mc-icon">🔨</span>
+      <span class="mc-title">שוברים</span>
+      <span class="mc-sub">פצל את המחסר</span>
+    </button>
+    <button class="mode-card" onclick="startGame('c')">
+      <span class="mc-icon">🚂</span>
+      <span class="mc-title">רכבת</span>
+      <span class="mc-sub">ספור צעדים ל-10</span>
+    </button>
+  </div>
+</div>
+
+<!-- ── GAME ── -->
+<div id="game-screen" class="screen">
+  <div class="g-header">
+    <div class="prog-row" id="pdots"></div>
+    <div class="g-round"  id="g-round">תרגיל 1 מתוך 6</div>
+  </div>
+  <div class="game-card">
+
+    <!-- problem (shared) -->
+    <div class="problem-row">
+      <span class="prob-num prob-a" id="prob-a">13</span>
+      <span class="eq-sym">−</span>
+      <span class="prob-num prob-b" id="prob-b">5</span>
+      <span class="eq-sym">=</span>
+    </div>
+    <p class="hint-text" id="hint-text"></p>
+
+    <!-- ══ ZONE A: twenty-frame ══ -->
+    <div id="zone-a" class="mode-zone" style="display:none">
+      <div class="tf-wrap">
+        <div class="tf-row" id="za-row1"></div>
+        <div class="tf-divider"></div>
+        <div class="tf-row" id="za-row2"></div>
+      </div>
+      <div class="step-zone" id="za-s1" style="display:none">
+        <p class="step-q">כמה תוריד קודם כדי להגיע ל-10?</p>
+        <div class="step-row">
+          <input type="number" class="step-input" id="za-i1"
+                 inputmode="numeric" min="1" max="9" placeholder="?"
+                 onkeydown="if(event.key==='Enter')zaCheck1()">
+          <button class="step-btn" id="za-btn1" onclick="zaCheck1()">בדוק</button>
+        </div>
+      </div>
+      <div class="step-zone" id="za-s2" style="display:none">
+        <p class="step-q">עוד כמה להוריד?</p>
+        <div class="step-row">
+          <input type="number" class="step-input" id="za-i2"
+                 inputmode="numeric" min="1" max="9" placeholder="?"
+                 onkeydown="if(event.key==='Enter')zaCheck2()">
+          <button class="step-btn" id="za-btn2" onclick="zaCheck2()">בדוק</button>
+        </div>
+      </div>
+      <div class="res-zone" id="za-res"><div class="res-eq" id="za-req"></div></div>
+    </div>
+
+    <!-- ══ ZONE B: break the subtractor ══ -->
+    <div id="zone-b" class="mode-zone" style="display:none">
+      <div class="decomp-zone">
+        <p class="decomp-intro">המספר שלנו מפורק:</p>
+        <div class="decomp-row">
+          <div class="decomp-block dc-ten">10</div>
+          <span class="decomp-plus">+</span>
+          <div class="decomp-block dc-unit" id="zb-uval">3</div>
+        </div>
+      </div>
+      <div class="hammer-zone" id="zb-hz">
+        <p class="hammer-label">שבר את ה-<em id="zb-blbl">5</em> לשני חלקים כדי לחסר שלב-שלב:</p>
+        <button class="hammer-card" id="zb-hcard" onclick="zbSmash()">
+          <span class="hc-num" id="zb-hnum">5</span>
+          <span class="hc-icon">🔨</span>
+        </button>
+      </div>
+      <div class="break-zone" id="zb-bz">
+        <p class="break-label">שבר את ה-<em id="zb-b2">5</em>:</p>
+        <div class="pieces-row">
+          <div class="piece-card" id="zb-piece1">
+            <span class="piece-lbl">קודם מוריד</span>
+            <input type="number" class="piece-input" id="zb-i1"
+                   inputmode="numeric" min="1" max="9" placeholder="?"
+                   oninput="zbOnInput()">
+          </div>
+          <span class="piece-op">+</span>
+          <div class="piece-card" id="zb-piece2">
+            <span class="piece-lbl">אחר כך מוריד</span>
+            <input type="number" class="piece-input" id="zb-i2"
+                   inputmode="numeric" min="1" max="9" placeholder="?"
+                   oninput="zbOnInput()">
+          </div>
+          <span class="break-total">= <em id="zb-btot">5</em></span>
+        </div>
+        <button class="check-btn" id="zb-cbtn" onclick="zbCheck()" disabled>בדוק ✓</button>
+      </div>
+      <div class="res-zone" id="zb-res"><div class="res-eq" id="zb-req"></div></div>
+    </div>
+
+    <!-- ══ ZONE C: number-line train ══ -->
+    <div id="zone-c" class="mode-zone" style="display:none">
+      <div class="zcwrap">
+        <div class="zc-trainrow">
+          <span id="zc-train" class="nl-train">🚂</span>
+        </div>
+        <div class="numline" id="zc-nl"></div>
+      </div>
+      <div class="step-zone" id="zc-s1" style="display:none">
+        <p class="step-q">כמה צעדים עד לתחנה <span style="color:var(--green)">10</span>? 🏠</p>
+        <div class="step-row">
+          <input type="number" class="step-input" id="zc-i1"
+                 inputmode="numeric" min="1" max="9" placeholder="?"
+                 onkeydown="if(event.key==='Enter')zcCheck1()">
+          <button class="step-btn" id="zc-btn1" onclick="zcCheck1()">בדוק</button>
+        </div>
+      </div>
+      <div class="step-zone" id="zc-s2" style="display:none">
+        <p class="step-q">עוד כמה צעדים עד היעד?</p>
+        <div class="step-row">
+          <input type="number" class="step-input" id="zc-i2"
+                 inputmode="numeric" min="1" max="9" placeholder="?"
+                 onkeydown="if(event.key==='Enter')zcCheck2()">
+          <button class="step-btn" id="zc-btn2" onclick="zcCheck2()">בדוק</button>
+        </div>
+      </div>
+      <div class="res-zone" id="zc-res"><div class="res-eq" id="zc-req"></div></div>
+    </div>
+
+  </div><!-- end game-card -->
+</div>
+
+<!-- ── END ── -->
+<div id="end-screen" class="screen">
+  <span class="end-icon">🏠</span>
+  <h1 class="end-title">כל הכבוד!</h1>
+  <p  class="end-msg">חזרנו הביתה!</p>
+  <div class="score-card">
+    <div class="score-card-title">התרגילים שפתרנו</div>
+    <div class="results-list" id="results-list"></div>
+  </div>
+  <div class="teacher-note">
+    <div class="tn-title">📋 הערה למורה</div>
+    <p class="tn-body" id="e-note"></p>
+  </div>
+  <div class="end-btns">
+    <button class="end-btn primary"   onclick="scr('start-screen')">🔄 שחק שוב</button>
+    <a      class="end-btn secondary" href="index.html">← חזרה לאתר</a>
+  </div>
+</div>
+
+<script>
+  const PROBLEMS = [
+    {a:11,b:2},{a:11,b:3},{a:11,b:4},{a:11,b:5},{a:11,b:6},{a:11,b:7},{a:11,b:8},
+    {a:12,b:3},{a:12,b:4},{a:12,b:5},{a:12,b:6},{a:12,b:7},{a:12,b:8},
+    {a:13,b:4},{a:13,b:5},{a:13,b:6},{a:13,b:7},{a:13,b:8},
+    {a:14,b:5},{a:14,b:6},{a:14,b:7},{a:14,b:8},
+    {a:15,b:6},{a:15,b:7},{a:15,b:8},
+  ];
+  const ROUNDS = 6;
+  const NL_W = 38; // px per number-line stop
+
+  let mode = 'a';
+  let gameProbs = [], rIdx = 0, results = [];
+  let cA, cB, cS1, cS2, cAns; // current problem values
+  let aCells = [];   // zone-a: 20 cell elements
+  let cLs = 0;       // zone-c: lineStart number
+
+  function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+  function scr(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+  function hint(t){document.getElementById('hint-text').textContent=t;}
+
+  function resEq() {
+    return `<span class="re-a">${cA}</span> − <span class="re-s">${cS1}</span> = <span class="re-ten">10</span>` +
+           ` → 10 − <span class="re-s">${cS2}</span> = <span class="re-ans">${cAns}</span>`;
+  }
+
+  /* ── GAME FLOW ── */
+  function startGame(m) {
+    mode = m;
+    gameProbs = shuffle([...PROBLEMS]).slice(0, ROUNDS);
+    rIdx = 0; results = [];
+    scr('game-screen');
+    startRound();
+  }
+
+  function startRound() {
+    const p = gameProbs[rIdx];
+    cA = p.a; cB = p.b;
+    cS1 = cA - 10;       // how many to subtract to reach 10
+    cS2 = cB - cS1;      // how many more to subtract from 10
+    cAns = cA - cB;
+
+    document.getElementById('pdots').innerHTML = Array.from({length:ROUNDS},(_,i)=>{
+      let c='pdot'; if(i<rIdx)c+=' done'; if(i===rIdx)c+=' current';
+      return `<div class="${c}"></div>`;
+    }).join('');
+    document.getElementById('g-round').textContent = `תרגיל ${rIdx+1} מתוך ${ROUNDS}`;
+    document.getElementById('prob-a').textContent = cA;
+    document.getElementById('prob-b').textContent = cB;
+    hint('');
+
+    document.querySelectorAll('.mode-zone').forEach(z => z.style.display='none');
+    document.getElementById('zone-'+mode).style.display = 'block';
+
+    if (mode==='a') startA();
+    else if (mode==='b') startB();
+    else startC();
+  }
+
+  function advRound() {
+    results.push({a:cA, b:cB});
+    rIdx++;
+    if (rIdx < ROUNDS) startRound();
+    else showEnd();
+  }
+
+  /* ═══ ZONE A ═══ */
+  function startA() {
+    aCells = [];
+    ['za-row1','za-row2'].forEach(id => {
+      const row = document.getElementById(id);
+      row.innerHTML = '';
+      for (let c=0; c<10; c++) {
+        const el = document.createElement('div');
+        el.className = 'tf-cell';
+        row.appendChild(el);
+        aCells.push(el);
+      }
+    });
+    ['za-s1','za-s2'].forEach(id => document.getElementById(id).style.display='none');
+    document.getElementById('za-res').style.display = 'none';
+    ['za-i1','za-i2'].forEach(id => { document.getElementById(id).value=''; document.getElementById(id).className='step-input'; });
+    ['za-btn1','za-btn2'].forEach(id => document.getElementById(id).disabled=false);
+
+    hint(`ה-${cA} נכנסים למסגרת...`);
+
+    // remaining (cAns) cells teal, subtracted (cB) cells orange
+    for (let i=0; i<cA; i++) {
+      const cls = i < cAns ? 'tf-cell blue pop' : 'tf-cell orange pop';
+      setTimeout(()=>{ aCells[i].className = cls; }, i*65);
+    }
+    setTimeout(()=>{
+      hint('');
+      document.getElementById('za-s1').style.display = 'flex';
+      setTimeout(()=>document.getElementById('za-i1').focus(), 100);
+    }, cA*65+320);
+  }
+
+  function zaCheck1() {
+    const inp = document.getElementById('za-i1');
+    if (parseInt(inp.value) === cS1) {
+      inp.className = 'step-input ok';
+      document.getElementById('za-btn1').disabled = true;
+      // remove the orange cells (cA-1 down to 10) = cS1 cells
+      for (let i=0; i<cS1; i++) {
+        setTimeout(()=>{ aCells[cA-1-i].className = 'tf-cell empty'; }, i*65);
+      }
+      setTimeout(()=>{
+        // glow teal cells
+        for (let i=0; i<10; i++) aCells[i].classList.add('home-glow');
+        hint('הגענו הביתה! 🏠 עוד כמה להוריד?');
+        setTimeout(()=>{
+          for (let i=0; i<10; i++) aCells[i].classList.remove('home-glow');
+          document.getElementById('za-s2').style.display = 'flex';
+          setTimeout(()=>document.getElementById('za-i2').focus(), 100);
+        }, 700);
+      }, cS1*65+200);
+    } else {
+      inp.className='step-input bad';
+      setTimeout(()=>{inp.className='step-input';inp.value='';},1200);
+    }
+  }
+
+  function zaCheck2() {
+    const inp = document.getElementById('za-i2');
+    if (parseInt(inp.value) === cS2) {
+      inp.className = 'step-input ok';
+      document.getElementById('za-btn2').disabled = true;
+      // remove cS2 cells from right of row1 (cells 9,8,...,10-cS2)
+      for (let i=0; i<cS2; i++) {
+        setTimeout(()=>{ aCells[9-i].className = 'tf-cell empty'; }, i*65);
+      }
+      setTimeout(()=>{
+        hint('');
+        const res = document.getElementById('za-res');
+        res.style.display = 'flex';
+        document.getElementById('za-req').innerHTML = resEq();
+        if (rIdx===ROUNDS-1) confetti();
+        setTimeout(advRound, 1600);
+      }, cS2*65+200);
+    } else {
+      inp.className='step-input bad';
+      setTimeout(()=>{inp.className='step-input';inp.value='';},1200);
+    }
+  }
+
+  /* ═══ ZONE B ═══ */
+  function startB() {
+    document.getElementById('zb-uval').textContent = cS1; // = cA-10
+    document.getElementById('zb-blbl').textContent = cB;
+    document.getElementById('zb-hnum').textContent = cB;
+    document.getElementById('zb-b2').textContent   = cB;
+    document.getElementById('zb-btot').textContent  = cB;
+
+    document.getElementById('zb-hcard').className = 'hammer-card';
+    document.getElementById('zb-hz').style.display = 'flex';
+    document.getElementById('zb-bz').style.display = 'none';
+    document.getElementById('zb-res').style.display = 'none';
+    ['zb-i1','zb-i2'].forEach(id=>{ document.getElementById(id).value=''; });
+    document.getElementById('zb-piece1').className = 'piece-card';
+    document.getElementById('zb-piece2').className = 'piece-card';
+    document.getElementById('zb-cbtn').disabled = true;
+
+    hint(`שבר את ה-${cB} לשני חלקים — כך תדע איך לחסר!`);
+  }
+
+  function zbSmash() {
+    document.getElementById('zb-hcard').classList.add('smashing');
+    setTimeout(()=>{
+      document.getElementById('zb-hz').style.display = 'none';
+      const bz = document.getElementById('zb-bz');
+      bz.style.display = 'flex';
+      document.getElementById('zb-piece1').className = 'piece-card piece-enter d1';
+      document.getElementById('zb-piece2').className = 'piece-card piece-enter d2';
+      hint('כמה להוריד קודם (עד 10)? כמה אחר כך?');
+      setTimeout(()=>document.getElementById('zb-i1').focus(), 180);
+    }, 450);
+  }
+
+  function zbOnInput() {
+    const v1=document.getElementById('zb-i1').value;
+    const v2=document.getElementById('zb-i2').value;
+    document.getElementById('zb-cbtn').disabled = !(v1!==''&&v2!=='');
+  }
+
+  function zbCheck() {
+    const i1=document.getElementById('zb-i1'), i2=document.getElementById('zb-i2');
+    const ok1=parseInt(i1.value)===cS1, ok2=parseInt(i2.value)===cS2;
+    document.getElementById('zb-piece1').className='piece-card '+(ok1?'ok':'bad');
+    document.getElementById('zb-piece2').className='piece-card '+(ok2?'ok':'bad');
+    document.getElementById('zb-cbtn').disabled=true;
+    if (ok1&&ok2) {
+      hint('');
+      setTimeout(()=>{
+        const res=document.getElementById('zb-res');
+        res.style.display='flex';
+        document.getElementById('zb-req').innerHTML=resEq();
+        if(rIdx===ROUNDS-1)confetti();
+        setTimeout(advRound,1600);
+      },400);
+    } else {
+      setTimeout(()=>{
+        document.getElementById('zb-piece1').className='piece-card';
+        document.getElementById('zb-piece2').className='piece-card';
+        i1.value='';i2.value='';
+        document.getElementById('zb-cbtn').disabled=true;
+        i1.focus();
+      },1500);
+    }
+  }
+
+  /* ═══ ZONE C ═══ */
+  function startC() {
+    cLs = Math.max(1, cAns-1);
+    const lineEnd = cA;
+
+    const nl = document.getElementById('zc-nl');
+    nl.innerHTML='';
+    for (let n=cLs; n<=lineEnd; n++) {
+      const stop=document.createElement('div');
+      stop.className='nl-stop'+(n===10?' nl-home':'');
+      stop.id=`zc-stop-${n}`;
+      const dot=document.createElement('div');
+      dot.className='nl-dot'+(n===10?' nl-hdot':'');
+      const lbl=document.createElement('div');
+      lbl.className='nl-lbl'+(n===10?' nl-hlbl':'');
+      lbl.textContent=n;
+      stop.appendChild(dot);stop.appendChild(lbl);
+      nl.appendChild(stop);
+    }
+
+    zcSetTrain(cA, false);
+    ['zc-s1','zc-s2'].forEach(id=>document.getElementById(id).style.display='none');
+    document.getElementById('zc-res').style.display='none';
+    ['zc-i1','zc-i2'].forEach(id=>{document.getElementById(id).value='';document.getElementById(id).className='step-input';});
+    ['zc-btn1','zc-btn2'].forEach(id=>document.getElementById(id).disabled=false);
+
+    setTimeout(()=>{
+      document.getElementById('zc-s1').style.display='flex';
+      setTimeout(()=>document.getElementById('zc-i1').focus(),100);
+    },200);
+  }
+
+  function zcSetTrain(n, animate) {
+    const t=document.getElementById('zc-train');
+    const px=(n-cLs)*NL_W+NL_W/2-14;
+    if (!animate) {
+      t.style.transition='none';
+      t.style.left=px+'px';
+      void t.offsetWidth;
+      t.style.transition='';
+    } else {
+      t.style.left=px+'px';
+    }
+  }
+
+  function zcAnimate(from, to, ms, cb) {
+    if (from===to){setTimeout(cb,100);return;}
+    const dir=to<from?-1:1;
+    let pos=from;
+    const tick=()=>{
+      pos+=dir;
+      zcSetTrain(pos,true);
+      if(pos===to)setTimeout(cb,ms);
+      else setTimeout(tick,ms);
+    };
+    setTimeout(tick,ms/2);
+  }
+
+  function zcCheck1() {
+    const inp=document.getElementById('zc-i1');
+    if (parseInt(inp.value)===cS1) {
+      inp.className='step-input ok';
+      document.getElementById('zc-btn1').disabled=true;
+      zcAnimate(cA,10,260,()=>{
+        const home=document.getElementById('zc-stop-10');
+        if(home)home.classList.add('celebrating');
+        hint('הגענו לתחנה 10! 🏠 עוד כמה צעדים?');
+        setTimeout(()=>{
+          if(home)home.classList.remove('celebrating');
+          document.getElementById('zc-s2').style.display='flex';
+          setTimeout(()=>document.getElementById('zc-i2').focus(),100);
+        },700);
+      });
+    } else {
+      inp.className='step-input bad';
+      setTimeout(()=>{inp.className='step-input';inp.value='';},1200);
+    }
+  }
+
+  function zcCheck2() {
+    const inp=document.getElementById('zc-i2');
+    if (parseInt(inp.value)===cS2) {
+      inp.className='step-input ok';
+      document.getElementById('zc-btn2').disabled=true;
+      zcAnimate(10,cAns,260,()=>{
+        hint('');
+        const res=document.getElementById('zc-res');
+        res.style.display='flex';
+        document.getElementById('zc-req').innerHTML=resEq();
+        if(rIdx===ROUNDS-1)confetti();
+        setTimeout(advRound,1600);
+      });
+    } else {
+      inp.className='step-input bad';
+      setTimeout(()=>{inp.className='step-input';inp.value='';},1200);
+    }
+  }
+
+  /* ── END ── */
+  function showEnd() {
+    document.getElementById('results-list').innerHTML=results.map(r=>
+      `<div class="res-item">${r.a}−${r.b}=${r.a-r.b}</div>`
+    ).join('');
+    document.getElementById('e-note').textContent =
+      results.length>=5
+        ? 'אופיר מיישם את אסטרטגיית העצירה ב-10. כדאי עכשיו לנסות תרגילים בעל פה — לבדוק אם האסטרטגיה עובדת גם בלי ויזואליזציה.'
+        : 'כדאי לשים לב: האם הוא מכיר מהר כמה ה"יחידות" של כל מספר מעל 10? זה הצעד הראשון. אם לא — מומלץ לחזור לשיעור 7 עוד קצת.';
+    confetti();
+    scr('end-screen');
+  }
+
+  function confetti(){
+    const w=document.getElementById('cfwrap');
+    const cols=['#9B84EC','#52C97E','#F9C937','#F7882F','#2BBFBF','#F06292'];
+    for(let i=0;i<52;i++){
+      const el=document.createElement('div');
+      el.className='cp';
+      const s=6+Math.random()*8;
+      el.style.cssText=`left:${Math.random()*100}%;top:-10px;width:${s}px;height:${s}px;background:${cols[Math.floor(Math.random()*cols.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${1.2+Math.random()*1.5}s;animation-delay:${Math.random()*.5}s;`;
+      w.appendChild(el);
+      setTimeout(()=>el.remove(),3400);
+    }
+  }
+</script>
+</body>
+</html>

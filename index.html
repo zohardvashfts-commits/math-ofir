@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מתמטיקה עם אופיר</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #FEF6E4;
+      --white:   #FFFFFF;
+      --dark:    #1C1C2E;
+      --text:    #3A3A4A;
+      --muted:   #888899;
+      --orange:  #F7882F;
+      --teal:    #2BBFBF;
+      --yellow:  #F9C937;
+      --pink:    #F06292;
+      --purple:  #9B84EC;
+      --green:   #52C97E;
+      --shadow:  0 6px 30px rgba(0,0,0,0.08);
+      --radius:  22px;
+      --font:    'Rubik', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(247,136,47,0.08) 0%, transparent 50%),
+        radial-gradient(circle at 85% 80%, rgba(43,191,191,0.08) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      color: var(--text);
+      min-height: 100vh;
+      direction: rtl;
+    }
+
+    .app {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+      min-height: 100vh;
+    }
+
+    /* ── SCREEN TRANSITIONS ── */
+    .screen { display: none; }
+    .screen.active {
+      display: block;
+      animation: slideUp 0.35s cubic-bezier(.22,.61,.36,1) both;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ═══════════════════════════════
+       HOME SCREEN
+    ═══════════════════════════════ */
+    .home-top {
+      text-align: center;
+      padding: 52px 0 36px;
+    }
+
+    .home-logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    /* animated neighborhood of houses */
+    .neighborhood {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 10px;
+      margin-bottom: 28px;
+      height: 70px;
+    }
+    .house { animation: bounce 2s ease-in-out infinite; }
+    .house:nth-child(2) { animation-delay: 0.15s; }
+    .house:nth-child(3) { animation-delay: 0.3s; }
+    .house:nth-child(4) { animation-delay: 0.45s; }
+    .house:nth-child(5) { animation-delay: 0.6s; }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-6px); }
+    }
+
+    .home-title {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 900;
+      color: var(--dark);
+      line-height: 1.15;
+      margin-bottom: 10px;
+    }
+    .home-title span { color: var(--orange); }
+
+    .home-sub {
+      font-size: 1.1rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    /* lesson cards grid */
+    .lessons-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 20px;
+    }
+
+    .lesson-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 28px 24px 24px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      border: 2.5px solid transparent;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .lesson-card::after {
+      content: '';
+      position: absolute;
+      top: 0; right: 0; left: 0;
+      height: 5px;
+      background: var(--c, var(--orange));
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .lesson-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 16px 48px rgba(0,0,0,0.13);
+      border-color: var(--c, var(--orange));
+    }
+
+    .card-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--c, var(--orange));
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+    .card-emoji { font-size: 2.6rem; display: block; margin-bottom: 10px; }
+    .card-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--dark);
+      margin-bottom: 5px;
+    }
+    .card-sub {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .card-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 16px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--c, var(--orange));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .lesson-card:hover .card-cta { opacity: 1; }
+
+    /* ═══════════════════════════════
+       LESSON SCREEN
+    ═══════════════════════════════ */
+    .lesson-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 0 28px;
+      gap: 10px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 100px;
+      font-family: var(--font);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+    }
+    .nav-btn:hover:not(:disabled) {
+      transform: scale(1.06);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.14);
+    }
+    .nav-btn:disabled { opacity: 0.25; cursor: default; }
+
+    .btn-home {
+      background: var(--dark);
+      color: white;
+    }
+    .btn-dir {
+      background: var(--white);
+      color: var(--dark);
+    }
+
+    /* lesson header */
+    .lesson-hero {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .lesson-pill {
+      display: inline-block;
+      background: var(--lc, var(--orange));
+      color: white;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 5px 16px;
+      border-radius: 100px;
+      margin-bottom: 14px;
+    }
+    .lesson-big-emoji { font-size: 4rem; display: block; margin-bottom: 10px; }
+    .lesson-big-title {
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      font-weight: 900;
+      color: var(--dark);
+      margin-bottom: 6px;
+    }
+    .lesson-big-sub { font-size: 1.05rem; color: var(--muted); }
+
+    /* section blocks */
+    .section {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow);
+      border-right: 6px solid var(--sc, #ccc);
+      position: relative;
+      overflow: hidden;
+    }
+    .section::before {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; right: 0;
+      width: 6px;
+      background: var(--sc, #ccc);
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .sec-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: var(--sc, #ccc);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+    .sec-label {
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--dark);
+    }
+
+    .sec-text {
+      font-size: 1.08rem;
+      line-height: 1.75;
+      color: var(--text);
+      white-space: pre-line;
+    }
+
+    .example-box {
+      margin-top: 18px;
+      background: var(--bg);
+      border: 2px dashed rgba(0,0,0,0.12);
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--dark);
+    }
+
+    /* games */
+    .games-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .game {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 16px 18px;
+      background: var(--bg);
+      border-radius: 14px;
+      transition: background 0.18s;
+    }
+    .game:hover { background: #f0e8d6; }
+    .game-emoji { font-size: 1.9rem; flex-shrink: 0; margin-top: 1px; }
+    .game-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--dark);
+      margin-bottom: 4px;
+    }
+    .game-desc {
+      font-size: 0.95rem;
+      color: var(--muted);
+      line-height: 1.65;
+      white-space: pre-line;
+    }
+
+    /* ── NEURO HOME CARD ── */
+    .neuro-card {
+      background: var(--dark);
+      color: white;
+      border-radius: var(--radius);
+      padding: 28px 24px 24px;
+      cursor: pointer;
+      box-shadow: 0 8px 32px rgba(28,28,46,0.18);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .neuro-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(155,132,236,0.3) 0%, rgba(43,191,191,0.2) 100%);
+      pointer-events: none;
+    }
+    .neuro-card:hover { transform: translateY(-4px); box-shadow: 0 16px 48px rgba(28,28,46,0.28); }
+    .neuro-badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.9);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 100px;
+      margin-bottom: 10px;
+      letter-spacing: 0.04em;
+    }
+    .neuro-card-emoji { font-size: 2.8rem; display: block; margin-bottom: 10px; }
+    .neuro-card-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 5px; }
+    .neuro-card-sub { font-size: 0.92rem; color: rgba(255,255,255,0.65); }
+    .neuro-two-btns {
+      display: flex;
+      gap: 12px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+    .neuro-action-btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: none;
+      background: rgba(255,255,255,0.12);
+      color: white;
+      font-family: var(--font);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+    .neuro-action-btn:hover {
+      background: rgba(255,255,255,0.22);
+      transform: scale(1.03);
+    }
+
+    /* ── NEURO SCREEN ── */
+    .neuro-top {
+      text-align: center;
+      padding: 36px 0 28px;
+    }
+    .neuro-title { font-size: 2rem; font-weight: 900; color: var(--dark); margin-bottom: 6px; }
+    .neuro-sub { font-size: 1rem; color: var(--muted); margin-bottom: 24px; }
+    .reroll-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      background: var(--dark);
+      color: white;
+      border: none;
+      border-radius: 100px;
+      font-family: var(--font);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.15);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .reroll-btn:hover { transform: scale(1.05); box-shadow: 0 8px 28px rgba(0,0,0,0.2); }
+    .reroll-btn:active { transform: scale(0.97); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .reroll-btn.spinning .reroll-icon { display: inline-block; animation: spin 0.4s ease; }
+
+    .neuro-games-list { display: flex; flex-direction: column; gap: 18px; margin-top: 28px; padding-bottom: 40px; }
+
+    .neuro-game-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 26px 28px;
+      box-shadow: var(--shadow);
+      border-right: 6px solid var(--gc, #ccc);
+      animation: slideUp 0.3s ease both;
+    }
+    .neuro-game-card:nth-child(2) { animation-delay: 0.07s; }
+    .neuro-game-card:nth-child(3) { animation-delay: 0.14s; }
+
+    .ngc-top { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+    .ngc-emoji { font-size: 2.2rem; flex-shrink: 0; }
+    .ngc-info { flex: 1; }
+    .ngc-name { font-size: 1.15rem; font-weight: 800; color: var(--dark); margin-bottom: 4px; }
+    .ngc-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .ngc-cat {
+      display: inline-block;
+      background: var(--gc, #ccc);
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 100px;
+    }
+    .ngc-dur { font-size: 0.82rem; color: var(--muted); }
+    .ngc-desc { font-size: 0.98rem; color: var(--text); line-height: 1.6; margin-bottom: 14px; }
+    .ngc-steps { display: flex; flex-direction: column; gap: 8px; }
+    .ngc-step {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 0.93rem;
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .ngc-step-num {
+      min-width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--gc, #ccc);
+      color: white;
+      font-size: 0.72rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* metronome link */
+    .metronome-link {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--dark);
+      color: white;
+      text-decoration: none;
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+      font-size: 1.5rem;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+    .metronome-link:hover { transform: translateY(-3px); box-shadow: 0 10px 32px rgba(0,0,0,0.3); }
+    .ml-title { font-size: 1rem; font-weight: 800; margin-bottom: 2px; }
+    .ml-sub { font-size: 0.82rem; color: rgba(255,255,255,0.55); }
+    .ml-arrow { margin-right: auto; font-size: 1.1rem; opacity: 0.4; }
+
+    /* materials checklist */
+    .materials-card {
+      background: #FFFBEC;
+      border: 2px dashed #F9C937;
+      border-radius: var(--radius);
+      padding: 22px 26px;
+      margin-bottom: 22px;
+    }
+    .mat-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mat-icon {
+      font-size: 1.4rem;
+    }
+    .mat-label {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--dark);
+    }
+    .mat-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .mat-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: white;
+      border: 1.5px solid #F0E0A0;
+      border-radius: 100px;
+      padding: 5px 14px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .mat-item::before {
+      content: "◻";
+      font-size: 0.85rem;
+      color: #C8A800;
+    }
+
+    /* ── CHECK CARD ── */
+    .check-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 28px 24px 24px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      border: 2.5px solid transparent;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      text-decoration: none;
+      display: block;
+    }
+    .check-card::after {
+      content: '';
+      position: absolute;
+      top: 0; right: 0; left: 0;
+      height: 5px;
+      background: var(--purple);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .check-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 16px 48px rgba(0,0,0,0.13);
+      border-color: var(--purple);
+    }
+    .check-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--purple);
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+    .check-card .card-cta { color: var(--purple); }
+    .check-card:hover .card-cta { opacity: 1; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 500px) {
+      .lesson-nav { flex-wrap: wrap; justify-content: center; }
+      .nav-btn { font-size: 0.82rem; padding: 8px 14px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ═══ HOME SCREEN ═══ -->
+  <div id="home" class="screen active">
+    <div class="home-top">
+      <div class="neighborhood" id="neighborhood"></div>
+      <h1 class="home-title">מתמטיקה עם <span>אופיר</span> 🌟</h1>
+      <p class="home-sub">בוחרים שיעור ומתחילים לשחק</p>
+    </div>
+    <div class="neuro-card">
+      <div class="neuro-badge">10 דקות לפני השיעור</div>
+      <span class="neuro-card-emoji">🧠</span>
+      <div class="neuro-card-title">חימום</div>
+      <div class="neuro-two-btns">
+        <button class="neuro-action-btn" onclick="openNeuro()">🎲 הגרל 3 משחקים</button>
+        <a class="neuro-action-btn" href="metronome-game.html">🎵 משחק המטרונום</a>
+        <button class="neuro-action-btn" onclick="openSubitizing()">🔢 בלי לספור</button>
+      </div>
+    </div>
+    <div class="lessons-grid" id="lessons-grid"></div>
+  </div>
+
+  <!-- ═══ NEURO SCREEN ═══ -->
+  <div id="neuro-screen" class="screen">
+    <nav class="lesson-nav">
+      <button class="nav-btn btn-home" onclick="goHome()">🏠 בית</button>
+      <button class="nav-btn btn-dir reroll-btn" onclick="reroll(this)">
+        <span class="reroll-icon">🎲</span> הגרל שוב
+      </button>
+    </nav>
+    <div class="neuro-top">
+      <div class="neuro-title">🧠 חימום מוחי של היום</div>
+      <div class="neuro-sub">שלושה משחקים — כל אחד מסוג שונה</div>
+    </div>
+    <div class="neuro-games-list" id="neuro-games-list"></div>
+  </div>
+
+  <!-- ═══ SUBITIZING SCREEN ═══ -->
+  <div id="sub-screen" class="screen">
+    <nav class="lesson-nav">
+      <button class="nav-btn btn-home" onclick="goHome()">🏠 בית</button>
+    </nav>
+    <div class="neuro-top">
+      <div class="neuro-title">🔢 בלי לספור</div>
+      <div class="neuro-sub">תסתכל מהר — כמה יש? בלי לספור אחד-אחד</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:40px;">
+      <a href="subitizing-10.html" style="text-decoration:none;">
+        <div class="lesson-card" style="--c:#F7882F">
+          <div class="card-badge">כמויות 1 עד 10</div>
+          <span class="card-emoji">⭐</span>
+          <div class="card-title">בלי לספור — עד 10</div>
+          <div class="card-sub">זיהוי מיידי של כמויות קטנות</div>
+          <span class="card-cta" style="opacity:1">פותחים ←</span>
+        </div>
+      </a>
+      <a href="subitizing-20.html" style="text-decoration:none;">
+        <div class="lesson-card" style="--c:#9B84EC">
+          <div class="card-badge">כמויות 3 עד 20</div>
+          <span class="card-emoji">🔢</span>
+          <div class="card-title">בלי לספור — עד 20</div>
+          <div class="card-sub">זיהוי כמויות בקבוצות — עשרות ויחידות</div>
+          <span class="card-cta" style="opacity:1">פותחים ←</span>
+        </div>
+      </a>
+      <a href="subitizing-arrange.html" style="text-decoration:none;">
+        <div class="lesson-card" style="--c:#52C97E">
+          <div class="card-badge">מספרים 3 עד 10</div>
+          <span class="card-emoji">🎯</span>
+          <div class="card-title">מארגנים מספרים</div>
+          <div class="card-sub">3 דרכים לראות את אותו מספר</div>
+          <span class="card-cta" style="opacity:1">פותחים ←</span>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <!-- ═══ LESSON SCREEN ═══ -->
+  <div id="lesson-view" class="screen">
+    <nav class="lesson-nav">
+      <button class="nav-btn btn-dir" id="btn-prev" onclick="navigate(-1)">← שיעור קודם</button>
+      <button class="nav-btn btn-home" onclick="goHome()">🏠 בית</button>
+      <button class="nav-btn btn-dir" id="btn-next" onclick="navigate(1)">שיעור הבא →</button>
+    </nav>
+    <div id="lesson-body"></div>
+  </div>
+
+</div>
+
+<script src="lessons.js"></script>
+<script src="neurogames.js"></script>
+<script>
+  const COLORS = ['#F7882F','#2BBFBF','#F06292','#9B84EC','#F9C937','#52C97E'];
+
+  let current = 0;
+
+  /* ── Draw decorative neighborhood ── */
+  function drawNeighborhood() {
+    const sizes = [44, 52, 60, 52, 44];
+    const colors = ['#F7882F','#2BBFBF','#9B84EC','#F06292','#F9C937'];
+    const hood = document.getElementById('neighborhood');
+    hood.innerHTML = sizes.map((s, i) => {
+      const c = colors[i];
+      const h = Math.round(s * 0.55);
+      return `
+      <svg class="house" width="${s}" height="${s + h}" viewBox="0 0 ${s} ${s + h}" fill="none">
+        <polygon points="${s/2},2 ${s-2},${h+2} 2,${h+2}" fill="${c}"/>
+        <rect x="4" y="${h}" width="${s-8}" height="${s-4}" rx="3" fill="${c}" opacity="0.6"/>
+        <rect x="${s/2-6}" y="${h + (s-4)*0.4}" width="12" height="${(s-4)*0.5}" rx="2" fill="white" opacity="0.55"/>
+        <rect x="7" y="${h+6}" width="${(s-8)*0.35}" height="${(s-4)*0.28}" rx="2" fill="white" opacity="0.4"/>
+      </svg>`;
+    }).join('');
+  }
+
+  /* ── Build home lesson cards ── */
+  function buildHome() {
+    const grid = document.getElementById('lessons-grid');
+    grid.innerHTML = '';
+    lessons.forEach((l, i) => {
+      const c = COLORS[i % COLORS.length];
+      const card = document.createElement('div');
+      card.className = 'lesson-card';
+      card.style.setProperty('--c', c);
+      card.onclick = () => openLesson(i);
+      card.innerHTML = `
+        <div class="card-badge">שיעור ${l.number}</div>
+        <span class="card-emoji">${l.emoji}</span>
+        <div class="card-title">${l.title}</div>
+        <div class="card-sub">${l.subtitle}</div>
+        <span class="card-cta">פותחים ←</span>
+      `;
+      grid.appendChild(card);
+
+      // Insert check card after lesson 2 (index 1)
+      if (i === 1) {
+        const check = document.createElement('a');
+        check.className = 'check-card';
+        check.href = 'check-1-2.html';
+        check.innerHTML = `
+          <div class="check-badge">✏️ בדיקת הבנה</div>
+          <span class="card-emoji">🏠</span>
+          <div class="card-title">החבר החסר</div>
+          <div class="card-sub">בדיקה אחרי שיעורים 1-2</div>
+          <span class="card-cta">פותחים ←</span>
+        `;
+        grid.appendChild(check);
+      }
+
+      // Insert game card after lesson 5 (index 4)
+      if (i === 4) {
+        const tens = document.createElement('a');
+        tens.className = 'check-card';
+        tens.href = 'game-tens.html';
+        tens.style.setProperty('--c', '#2BBFBF');
+        tens.innerHTML = `
+          <div class="check-badge" style="color:#2BBFBF">🧱 משחק אינטראקטיבי</div>
+          <span class="card-emoji">🔵</span>
+          <div class="card-title">בונים עשרות</div>
+          <div class="card-sub">אסוף 10 עיגולים — צפה איך הם מתמזגים!</div>
+          <span class="card-cta" style="color:#2BBFBF;opacity:1">פותחים ←</span>
+        `;
+        grid.appendChild(tens);
+      }
+
+      // Insert game cards after lesson 7 (index 6)
+      if (i === 6) {
+        const breakGame = document.createElement('a');
+        breakGame.className = 'check-card';
+        breakGame.href = 'game-break10.html';
+        breakGame.style.setProperty('--c', '#F9C937');
+        breakGame.innerHTML = `
+          <div class="check-badge" style="color:#C8A800">🔨 משחק אינטראקטיבי</div>
+          <span class="card-emoji">🔨</span>
+          <div class="card-title">שוברים לעשרה</div>
+          <div class="card-sub">ראה ויזואלית איך שוברים מספר לשני חלקים</div>
+          <span class="card-cta" style="color:#C8A800;opacity:1">פותחים ←</span>
+        `;
+        grid.appendChild(breakGame);
+
+        const bridge = document.createElement('a');
+        bridge.className = 'check-card';
+        bridge.href = 'game-bridge10.html';
+        bridge.style.setProperty('--c', '#F7882F');
+        bridge.innerHTML = `
+          <div class="check-badge" style="color:#F7882F">🌉 משחק אינטראקטיבי</div>
+          <span class="card-emoji">🌉</span>
+          <div class="card-title">גשר לעשר</div>
+          <div class="card-sub">לחץ על המספרים — ראה איך הם עוברים דרך 10</div>
+          <span class="card-cta" style="color:#F7882F;opacity:1">פותחים ←</span>
+        `;
+        grid.appendChild(bridge);
+      }
+
+      // Insert game card after lesson 8 (index 7)
+      if (i === 7) {
+        const sub10 = document.createElement('a');
+        sub10.className = 'check-card';
+        sub10.href = 'game-sub10.html';
+        sub10.style.setProperty('--c', '#9B84EC');
+        sub10.innerHTML = `
+          <div class="check-badge" style="color:#9B84EC">🔙 משחק אינטראקטיבי</div>
+          <span class="card-emoji">🏠</span>
+          <div class="card-title">חזרה הביתה</div>
+          <div class="card-sub">3 דרכים לתרגל חיסור דרך 10</div>
+          <span class="card-cta" style="color:#9B84EC;opacity:1">פותחים ←</span>
+        `;
+        grid.appendChild(sub10);
+      }
+
+      // Insert check card after lesson 4 (index 3)
+      if (i === 3) {
+        const check2 = document.createElement('a');
+        check2.className = 'check-card';
+        check2.href = 'check-3-4.html';
+        check2.innerHTML = `
+          <div class="check-badge">✏️ בדיקת הבנה</div>
+          <span class="card-emoji">🏘️</span>
+          <div class="card-title">רחוב המספרים</div>
+          <div class="card-sub">בדיקה אחרי שיעורים 3-4</div>
+          <span class="card-cta">פותחים ←</span>
+        `;
+        grid.appendChild(check2);
+      }
+    });
+  }
+
+  /* ── Open a lesson ── */
+  function openLesson(idx) {
+    current = idx;
+    const l = lessons[idx];
+    const c = COLORS[idx % COLORS.length];
+
+    const view = document.getElementById('lesson-view');
+    view.style.setProperty('--lc', c);
+
+    document.getElementById('btn-prev').disabled = (idx === 0);
+    document.getElementById('btn-next').disabled = (idx === lessons.length - 1);
+
+    const materialsHtml = l.materials && l.materials.length
+      ? `<div class="materials-card">
+           <div class="mat-head">
+             <span class="mat-icon">🎒</span>
+             <span class="mat-label">מה להכין מראש</span>
+           </div>
+           <div class="mat-list">
+             ${l.materials.map(m => `<span class="mat-item">${m}</span>`).join('')}
+           </div>
+         </div>`
+      : '';
+
+    const gamesHtml = l.games.map(g => `
+      <div class="game">
+        <span class="game-emoji">${g.emoji}</span>
+        <div>
+          <div class="game-name">${g.name}</div>
+          <div class="game-desc">${g.description}</div>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('lesson-body').innerHTML = `
+      <div class="lesson-hero">
+        <span class="lesson-pill">שיעור ${l.number}</span>
+        <span class="lesson-big-emoji">${l.emoji}</span>
+        <h1 class="lesson-big-title">${l.title}</h1>
+        <p class="lesson-big-sub">${l.subtitle}</p>
+      </div>
+
+      ${materialsHtml}
+
+      <div class="section" style="--sc:${c}">
+        <div class="sec-head">
+          <div class="sec-icon">🎯</div>
+          <span class="sec-label">המטרה</span>
+        </div>
+        <p class="sec-text">${l.goal}</p>
+      </div>
+
+      <div class="section" style="--sc:#2BBFBF">
+        <div class="sec-head">
+          <div class="sec-icon">💡</div>
+          <span class="sec-label">הרעיון המארגן</span>
+        </div>
+        <p class="sec-text">${l.concept.text}</p>
+        ${l.concept.example
+          ? `<div class="example-box">💭 ${l.concept.example}</div>`
+          : ''}
+      </div>
+
+      <div class="section" style="--sc:#F9C937">
+        <div class="sec-head">
+          <div class="sec-icon">🎮</div>
+          <span class="sec-label">המשחקים שנשחק היום</span>
+        </div>
+        <div class="games-list">${gamesHtml}</div>
+      </div>
+    `;
+
+    document.getElementById('home').classList.remove('active');
+    view.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ── Neurogames ── */
+  function drawNeuroGames() {
+    const cats = ["קשב", "זיכרון", "עיכוב"];
+    return cats.map(cat => {
+      const pool = neurogames.filter(g => g.category === cat);
+      return pool[Math.floor(Math.random() * pool.length)];
+    });
+  }
+
+  function renderNeuroGames(games) {
+    const list = document.getElementById('neuro-games-list');
+    list.innerHTML = games.map(g => `
+      <div class="neuro-game-card" style="--gc:${g.categoryColor}">
+        <div class="ngc-top">
+          <span class="ngc-emoji">${g.emoji}</span>
+          <div class="ngc-info">
+            <div class="ngc-name">${g.name}</div>
+            <div class="ngc-meta">
+              <span class="ngc-cat">${g.category}</span>
+              <span class="ngc-dur">⏱ ${g.duration}</span>
+            </div>
+          </div>
+        </div>
+        <p class="ngc-desc">${g.description}</p>
+        <div class="ngc-steps">
+          ${g.steps.map((s, i) => `
+            <div class="ngc-step">
+              <span class="ngc-step-num">${i + 1}</span>
+              <span>${s}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function openNeuro() {
+    renderNeuroGames(drawNeuroGames());
+    document.getElementById('home').classList.remove('active');
+    document.getElementById('lesson-view').classList.remove('active');
+    document.getElementById('neuro-screen').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function reroll(btn) {
+    btn.classList.add('spinning');
+    setTimeout(() => btn.classList.remove('spinning'), 400);
+    renderNeuroGames(drawNeuroGames());
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function navigate(dir) {
+    const next = current + dir;
+    if (next >= 0 && next < lessons.length) openLesson(next);
+  }
+
+  function openSubitizing() {
+    document.getElementById('home').classList.remove('active');
+    document.getElementById('sub-screen').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function goHome() {
+    document.getElementById('lesson-view').classList.remove('active');
+    document.getElementById('neuro-screen').classList.remove('active');
+    document.getElementById('sub-screen').classList.remove('active');
+    document.getElementById('home').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ── Init ── */
+  drawNeighborhood();
+  buildHome();
+</script>
+</body>
+</html>

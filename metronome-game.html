@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>משחק המטרונום 🎵</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --dark:   #1C1C2E;
+      --darker: #12121E;
+      --orange: #F7882F;
+      --green:  #52C97E;
+      --red:    #F06292;
+      --white:  #FFFFFF;
+      --muted:  rgba(255,255,255,0.45);
+      --font:   'Rubik', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--dark);
+      color: var(--white);
+      min-height: 100vh;
+      direction: rtl;
+      overflow: hidden;
+    }
+
+    /* ── SCREENS ── */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      text-align: center;
+      position: relative;
+    }
+
+    /* subtle background dots */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(rgba(247,136,47,0.06) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+    }
+
+    /* ══════════════════════════
+       START SCREEN
+    ══════════════════════════ */
+    .start-emoji { font-size: 4rem; margin-bottom: 16px; }
+    .start-title {
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+    .start-title span { color: var(--orange); }
+    .start-sub {
+      font-size: 1.05rem;
+      color: var(--muted);
+      margin-bottom: 36px;
+      line-height: 1.6;
+    }
+
+    .instructions {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 24px 28px;
+      margin-bottom: 36px;
+      max-width: 420px;
+      text-align: right;
+    }
+    .instructions p {
+      font-size: 0.97rem;
+      color: rgba(255,255,255,0.8);
+      line-height: 1.7;
+      margin-bottom: 8px;
+    }
+    .instructions p:last-child { margin-bottom: 0; }
+    .instructions strong { color: var(--orange); }
+
+    .start-btn {
+      background: var(--orange);
+      color: white;
+      border: none;
+      border-radius: 100px;
+      padding: 18px 52px;
+      font-family: var(--font);
+      font-size: 1.2rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 32px rgba(247,136,47,0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .start-btn:hover {
+      transform: scale(1.06);
+      box-shadow: 0 12px 40px rgba(247,136,47,0.55);
+    }
+    .start-btn:active { transform: scale(0.97); }
+
+    /* ══════════════════════════
+       GAME SCREEN
+    ══════════════════════════ */
+    #game-screen {
+      cursor: pointer;
+      user-select: none;
+      gap: 0;
+    }
+
+    .game-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      width: 100%;
+      max-width: 500px;
+      padding: 0 8px;
+      margin-bottom: 40px;
+    }
+
+    .hud-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .hud-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .hud-value {
+      font-size: 2.4rem;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .hud-value.timer { color: var(--white); }
+    .hud-value.score { color: var(--orange); }
+
+    #bpm-display {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: rgba(255,255,255,0.07);
+      padding: 6px 14px;
+      border-radius: 100px;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Beat circle ── */
+    .circle-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 20px 0 32px;
+    }
+
+    #beat-circle {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: var(--orange);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 60px rgba(247,136,47,0.3);
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+    }
+
+    #beat-circle.hit {
+      background: var(--green);
+      box-shadow: 0 0 80px rgba(82,201,126,0.6);
+    }
+    #beat-circle.miss {
+      background: var(--red);
+      box-shadow: 0 0 80px rgba(240,98,146,0.6);
+    }
+
+    @keyframes beatPulse {
+      0%   { transform: scale(1); }
+      25%  { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    #beat-circle.pulse {
+      animation: beatPulse 0.25s cubic-bezier(.22,.61,.36,1);
+    }
+
+    /* ring that expands outward */
+    @keyframes ringExpand {
+      0%   { transform: scale(1); opacity: 0.6; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+    #beat-ring {
+      position: absolute;
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 3px solid var(--orange);
+      pointer-events: none;
+    }
+    #beat-ring.expand {
+      animation: ringExpand 0.5s ease-out forwards;
+    }
+
+    .circle-icon {
+      font-size: 3.5rem;
+      pointer-events: none;
+    }
+
+    /* feedback text */
+    .feedback {
+      font-size: 1.4rem;
+      font-weight: 800;
+      height: 2rem;
+      transition: opacity 0.1s;
+      letter-spacing: 0.02em;
+    }
+    .feedback.hit  { color: var(--green); }
+    .feedback.miss { color: var(--red); }
+    .feedback:not(.hit):not(.miss) { opacity: 0; }
+
+    .press-hint {
+      margin-top: 24px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* ── Progress bar ── */
+    .progress-bar-wrap {
+      width: 100%;
+      max-width: 360px;
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      margin-top: 28px;
+      overflow: hidden;
+    }
+    #progress-bar {
+      height: 100%;
+      background: var(--orange);
+      border-radius: 2px;
+      width: 100%;
+      transition: width 1s linear;
+    }
+
+    /* ══════════════════════════
+       END SCREEN
+    ══════════════════════════ */
+    .end-emoji { font-size: 4rem; margin-bottom: 16px; }
+    .end-title {
+      font-size: 1.8rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    #final-msg {
+      font-size: 1.3rem;
+      color: var(--orange);
+      font-weight: 700;
+      margin-bottom: 36px;
+    }
+
+    .score-card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 28px 40px;
+      margin-bottom: 36px;
+    }
+    .score-big {
+      font-size: 4rem;
+      font-weight: 900;
+      color: var(--orange);
+      line-height: 1;
+    }
+    .score-denom {
+      font-size: 1.1rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .score-pct {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--green);
+      margin-top: 12px;
+    }
+
+    .end-btn {
+      background: var(--orange);
+      color: white;
+      border: none;
+      border-radius: 100px;
+      padding: 16px 44px;
+      font-family: var(--font);
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(247,136,47,0.35);
+      transition: transform 0.15s ease;
+      margin-bottom: 14px;
+    }
+    .end-btn:hover { transform: scale(1.05); }
+
+    .back-link {
+      display: block;
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-decoration: none;
+      margin-top: 8px;
+    }
+    .back-link:hover { color: white; }
+  </style>
+</head>
+<body>
+
+<!-- ══ START SCREEN ══ -->
+<div id="start-screen" class="screen">
+  <div class="start-emoji">🎵</div>
+  <h1 class="start-title">משחק <span>המטרונום</span></h1>
+  <p class="start-sub">האם אתה מסוגל ללכוד את הקצב?</p>
+
+  <div class="instructions">
+    <p>תשמע <strong>קליקים</strong> במהירויות משתנות.</p>
+    <p>לחץ על <strong>רווח</strong> (או הקש על המסך) בדיוק כשתשמע קליק.</p>
+    <p>המשחק נמשך <strong>60 שניות</strong>. כמה נקודות תצבור?</p>
+  </div>
+
+  <button class="start-btn" onclick="startGame()">התחל! ▶</button>
+</div>
+
+<!-- ══ GAME SCREEN ══ -->
+<div id="game-screen" class="screen">
+  <div class="game-hud">
+    <div class="hud-box">
+      <span class="hud-label">זמן</span>
+      <span class="hud-value timer" id="timer-display">60</span>
+    </div>
+    <span id="bpm-display">— BPM</span>
+    <div class="hud-box">
+      <span class="hud-label">נקודות</span>
+      <span class="hud-value score" id="score-display">0</span>
+    </div>
+  </div>
+
+  <div class="circle-wrap">
+    <div id="beat-ring"></div>
+    <div id="beat-circle">
+      <span class="circle-icon">🎯</span>
+    </div>
+  </div>
+
+  <div class="feedback" id="feedback"> </div>
+  <p class="press-hint">לחץ רווח או הקש על המסך עם הקליק</p>
+
+  <div class="progress-bar-wrap">
+    <div id="progress-bar"></div>
+  </div>
+</div>
+
+<!-- ══ END SCREEN ══ -->
+<div id="end-screen" class="screen">
+  <div class="end-emoji" id="end-emoji">🏆</div>
+  <h1 class="end-title">סיימת!</h1>
+  <p id="final-msg"></p>
+
+  <div class="score-card">
+    <div class="score-big" id="final-score">0</div>
+    <div class="score-denom">נקודות מתוך <span id="final-total">0</span> ביטים</div>
+    <div class="score-pct" id="final-pct">0%</div>
+  </div>
+
+  <button class="end-btn" onclick="startGame()">🔄 שחק שוב</button>
+  <a class="back-link" href="index.html">← חזרה לאתר</a>
+</div>
+
+<script>
+  /* ── State ── */
+  let audioCtx = null;
+  let gameState = 'start';
+  let score = 0;
+  let totalBeats = 0;
+  let timeRemaining = 60;
+  let schedulerInterval = null;
+  let countdownInterval = null;
+  let nextBeatTime = 0;
+  let gameStartAudioTime = 0;
+  let recentBeats = [];
+  let lastPressTime = 0;
+  let bpmSequence = [];
+
+  const HIT_WINDOW = 0.22;    // ±220ms
+  const LOOKAHEAD  = 0.12;    // schedule 120ms ahead
+  const TICK_MS    = 25;      // scheduler interval
+  const BPM_CHANGE = 15;      // change BPM every 15 seconds
+
+  /* ── Utilities ── */
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function getCurrentBpm() {
+    const elapsed = audioCtx.currentTime - gameStartAudioTime;
+    const idx = Math.min(Math.floor(elapsed / BPM_CHANGE), bpmSequence.length - 1);
+    return bpmSequence[idx];
+  }
+
+  /* ── Audio ── */
+  function playClick(time) {
+    // Short sine burst — clean metronome tick
+    const osc  = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1100, time);
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(1.0, time + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+    osc.start(time);
+    osc.stop(time + 0.07);
+  }
+
+  /* ── Scheduler ── */
+  function scheduler() {
+    if (gameState !== 'playing') return;
+
+    while (nextBeatTime < audioCtx.currentTime + LOOKAHEAD) {
+      // Schedule audio
+      playClick(nextBeatTime);
+
+      // Record beat for hit detection
+      const beatAudioTime = nextBeatTime;
+      recentBeats.push({ audioTime: beatAudioTime, hit: false });
+      totalBeats++;
+
+      // Visual pulse (timed to audio)
+      const delayMs = Math.max(0, (beatAudioTime - audioCtx.currentTime) * 1000);
+      setTimeout(pulseBeat, delayMs);
+
+      // Advance
+      nextBeatTime += 60 / getCurrentBpm();
+    }
+
+    // Clean beats older than 600ms
+    const now = audioCtx.currentTime;
+    recentBeats = recentBeats.filter(b => now - b.audioTime < 0.6);
+  }
+
+  /* ── Visuals ── */
+  function pulseBeat() {
+    if (gameState !== 'playing') return;
+
+    const circle = document.getElementById('beat-circle');
+    const ring   = document.getElementById('beat-ring');
+
+    circle.classList.remove('pulse');
+    ring.classList.remove('expand');
+    void circle.offsetWidth; // force reflow
+    circle.classList.add('pulse');
+    ring.classList.add('expand');
+
+    document.getElementById('bpm-display').textContent = getCurrentBpm() + ' BPM';
+  }
+
+  function showFeedback(type) {
+    const el = document.getElementById('feedback');
+    const circle = document.getElementById('beat-circle');
+
+    el.textContent = type === 'hit' ? '✓ מצוין!' : '✗ פספסת';
+    el.className = 'feedback ' + type;
+
+    circle.classList.remove('hit', 'miss');
+    void circle.offsetWidth;
+    circle.classList.add(type);
+
+    setTimeout(() => {
+      el.className = 'feedback';
+      circle.classList.remove('hit', 'miss');
+    }, 300);
+  }
+
+  /* ── Input ── */
+  function handlePress(e) {
+    if (gameState !== 'playing') return;
+    if (e.type === 'keydown' && e.code !== 'Space') return;
+    if (e.type === 'keydown') e.preventDefault();
+    // Ignore clicks on the screen that come from the game-screen itself
+    // (but allow them — they're intentional)
+
+    // Debounce
+    const now = Date.now();
+    if (now - lastPressTime < 80) return;
+    lastPressTime = now;
+
+    const audioNow = audioCtx.currentTime;
+
+    // Find nearest unhit beat in window
+    let best = null;
+    let bestDist = Infinity;
+    for (const beat of recentBeats) {
+      if (beat.hit) continue;
+      const dist = Math.abs(beat.audioTime - audioNow);
+      if (dist <= HIT_WINDOW && dist < bestDist) {
+        best = beat;
+        bestDist = dist;
+      }
+    }
+
+    if (best) {
+      best.hit = true;
+      score++;
+      document.getElementById('score-display').textContent = score;
+      showFeedback('hit');
+    } else {
+      showFeedback('miss');
+    }
+  }
+
+  /* ── Game flow ── */
+  function showScreen(name) {
+    ['start', 'game', 'end'].forEach(s => {
+      document.getElementById(s + '-screen').style.display =
+        s === name ? 'flex' : 'none';
+    });
+  }
+
+  function startGame() {
+    // Create / resume AudioContext (requires user gesture)
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } else {
+      audioCtx.resume();
+    }
+
+    // Reset
+    score = 0;
+    totalBeats = 0;
+    timeRemaining = 60;
+    recentBeats = [];
+    lastPressTime = 0;
+    bpmSequence = shuffle([60, 80, 100, 120]);
+    gameState = 'playing';
+
+    // UI
+    showScreen('game');
+    document.getElementById('score-display').textContent = '0';
+    document.getElementById('timer-display').textContent = '60';
+    document.getElementById('bpm-display').textContent = bpmSequence[0] + ' BPM';
+    document.getElementById('feedback').className = 'feedback';
+    document.getElementById('progress-bar').style.width = '100%';
+    document.getElementById('beat-circle').classList.remove('hit','miss','pulse');
+
+    // Start scheduling (small startup delay so first beat isn't instant)
+    gameStartAudioTime = audioCtx.currentTime;
+    nextBeatTime = audioCtx.currentTime + 0.6;
+    clearInterval(schedulerInterval);
+    schedulerInterval = setInterval(scheduler, TICK_MS);
+
+    // Countdown
+    clearInterval(countdownInterval);
+    countdownInterval = setInterval(() => {
+      timeRemaining--;
+      document.getElementById('timer-display').textContent = timeRemaining;
+      const pct = (timeRemaining / 60) * 100;
+      document.getElementById('progress-bar').style.width = pct + '%';
+      if (timeRemaining <= 0) endGame();
+    }, 1000);
+
+    // Input
+    document.removeEventListener('keydown', handlePress);
+    document.getElementById('game-screen').removeEventListener('click', handlePress);
+    document.addEventListener('keydown', handlePress);
+    // Small delay before enabling click (so start-button click doesn't count)
+    setTimeout(() => {
+      if (gameState === 'playing') {
+        document.getElementById('game-screen').addEventListener('click', handlePress);
+      }
+    }, 700);
+  }
+
+  function endGame() {
+    gameState = 'end';
+    clearInterval(schedulerInterval);
+    clearInterval(countdownInterval);
+    document.removeEventListener('keydown', handlePress);
+    document.getElementById('game-screen').removeEventListener('click', handlePress);
+
+    const pct = totalBeats > 0 ? Math.round((score / totalBeats) * 100) : 0;
+
+    document.getElementById('final-score').textContent = score;
+    document.getElementById('final-total').textContent = totalBeats;
+    document.getElementById('final-pct').textContent = pct + '%';
+
+    let msg, emoji;
+    if (pct >= 80) { msg = 'מדהים! קצב של אלוף 🔥'; emoji = '🏆'; }
+    else if (pct >= 60) { msg = 'כל הכבוד! ממשיכים לאמן'; emoji = '🌟'; }
+    else if (pct >= 40) { msg = 'לא רע! בא לשחק שוב?'; emoji = '💪'; }
+    else             { msg = 'תרגול עושה מאסטר!'; emoji = '🎯'; }
+
+    document.getElementById('final-msg').textContent = msg;
+    document.getElementById('end-emoji').textContent = emoji;
+
+    showScreen('end');
+  }
+
+  /* ── Init ── */
+  showScreen('start');
+</script>
+</body>
+</html>

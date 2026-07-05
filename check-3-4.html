@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>רחוב המספרים — בדיקת הבנה</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #FEF6E4;
+      --white:  #FFFFFF;
+      --dark:   #1C1C2E;
+      --text:   #3A3A4A;
+      --muted:  #888899;
+      --orange: #F7882F;
+      --teal:   #2BBFBF;
+      --green:  #52C97E;
+      --red:    #F06292;
+      --yellow: #F9C937;
+      --purple: #9B84EC;
+      --shadow: 0 6px 30px rgba(0,0,0,0.08);
+      --font:   'Rubik', sans-serif;
+    }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 10% 15%, rgba(43,191,191,0.07) 0%, transparent 50%),
+        radial-gradient(circle at 90% 85%, rgba(155,132,236,0.07) 0%, transparent 50%),
+        radial-gradient(#d4b896 1px, transparent 1px);
+      background-size: auto, auto, 28px 28px;
+      min-height: 100vh;
+      color: var(--text);
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 60px;
+    }
+    .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 520px; }
+    .screen.active { display: flex; animation: fadeUp 0.3s ease both; }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ══ START ══ */
+    .start-icon { font-size: 4rem; margin-bottom: 12px; }
+    .start-title { font-size: 2.2rem; font-weight: 900; color: var(--dark); margin-bottom: 6px; text-align: center; }
+    .start-title span { color: var(--teal); }
+    .start-sub { font-size: 1rem; color: var(--muted); text-align: center; margin-bottom: 26px; line-height: 1.6; }
+    .info-box { background: var(--white); border-radius: 18px; padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 28px; width: 100%; }
+    .info-box p { font-size: 0.96rem; line-height: 1.7; color: var(--text); margin-bottom: 6px; }
+    .info-box p:last-child { margin-bottom: 0; }
+    .info-box strong { color: var(--teal); }
+    .start-btn { background: var(--teal); color: white; border: none; border-radius: 100px; padding: 15px 46px; font-family: var(--font); font-size: 1.1rem; font-weight: 800; cursor: pointer; box-shadow: 0 6px 24px rgba(43,191,191,0.35); transition: transform .15s, box-shadow .15s; }
+    .start-btn:hover { transform: scale(1.05); box-shadow: 0 10px 32px rgba(43,191,191,0.5); }
+
+    /* ══ GAME ══ */
+    .progress-row { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 22px; }
+    .progress-dots { display: flex; gap: 6px; }
+    .pdot { width: 11px; height: 11px; border-radius: 50%; background: rgba(0,0,0,0.1); transition: background .3s; }
+    .pdot.done { background: var(--green); }
+    .pdot.current { background: var(--teal); transform: scale(1.2); }
+    .progress-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+
+    /* number hero */
+    .num-hero {
+      background: var(--dark);
+      color: white;
+      border-radius: 24px;
+      padding: 22px 32px;
+      text-align: center;
+      margin-bottom: 24px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    .num-hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(43,191,191,0.25) 0%, rgba(155,132,236,0.2) 100%);
+    }
+    .num-label { font-size: 0.82rem; font-weight: 700; color: rgba(255,255,255,0.55); letter-spacing: .06em; margin-bottom: 6px; }
+    .num-big { font-size: 5rem; font-weight: 900; line-height: 1; color: white; }
+    .num-dots { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 12px; max-width: 280px; margin-left: auto; margin-right: auto; }
+    .ndot { width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,0.35); }
+    .ndot.filled { background: var(--yellow); }
+
+    /* question card */
+    .q-card {
+      background: var(--white);
+      border-radius: 22px;
+      padding: 26px 24px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      margin-bottom: 16px;
+    }
+    .q-title { font-size: 1.1rem; font-weight: 800; color: var(--dark); margin-bottom: 6px; }
+    .q-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 18px; }
+
+    /* ── NUMBER LINE ── */
+    .numline-wrap { overflow-x: auto; padding-bottom: 8px; }
+    .numline { display: flex; align-items: flex-end; gap: 4px; min-width: max-content; }
+    .nl-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .nl-circle {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 2.5px solid #ddd;
+      background: var(--white);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 700; color: var(--muted);
+      cursor: pointer;
+      transition: transform .15s, background .15s, border-color .15s;
+    }
+    .nl-circle:hover { transform: scale(1.15); border-color: var(--teal); }
+    .nl-circle.milestone { border-color: var(--dark); color: var(--dark); background: #f0ebe0; }
+    .nl-circle.selected-ok { background: var(--green); border-color: var(--green); color: white; }
+    .nl-circle.selected-bad { background: var(--red); border-color: var(--red); color: white; animation: shake .35s ease; }
+    .nl-circle.correct-reveal { background: var(--green); border-color: var(--green); color: white; }
+    .nl-circle:disabled, .nl-circle.done-picking { pointer-events: none; }
+    .nl-tick { width: 2px; height: 8px; background: #ddd; border-radius: 2px; }
+    .nl-tick.milestone { background: var(--dark); }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+    /* ── NEIGHBORS ── */
+    .neighbor-houses {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .nb-house {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .nb-house-icon {
+      position: relative;
+      width: 68px;
+    }
+    .nb-house-number {
+      position: absolute;
+      bottom: 8px;
+      width: 100%;
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: var(--dark);
+    }
+    .nb-house-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+    .nb-house-label.active { color: var(--orange); }
+
+    .neighbor-chips {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .chip {
+      width: 62px; height: 62px;
+      border-radius: 16px;
+      border: 2.5px solid #ddd;
+      background: var(--white);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; font-weight: 900; color: var(--dark);
+      cursor: pointer;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+      transition: transform .15s, border-color .15s, background .15s;
+    }
+    .chip:hover { transform: scale(1.1); border-color: var(--orange); }
+    .chip.ok  { background: var(--green); border-color: var(--green); color: white; }
+    .chip.bad { background: var(--red); border-color: var(--red); color: white; animation: shake .35s ease; }
+    .chip.reveal { background: var(--green); border-color: var(--green); color: white; }
+    .chip:disabled { pointer-events: none; }
+
+    /* ── COMPOSITION ── */
+    .comp-row { display: flex; gap: 16px; justify-content: center; margin-bottom: 22px; }
+    .comp-box {
+      flex: 1;
+      border-radius: 16px;
+      padding: 14px 12px;
+      text-align: center;
+      border: 2.5px solid #e0dbd0;
+    }
+    .comp-box-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+    .tens-blocks { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+    .tens-block {
+      display: grid;
+      grid-template-columns: repeat(5, 10px);
+      gap: 3px;
+    }
+    .tb-dot { width: 10px; height: 10px; border-radius: 2px; background: var(--teal); }
+
+    .units-picker {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+    .unit-opt {
+      border-radius: 10px;
+      border: 2px solid #e0dbd0;
+      background: var(--white);
+      padding: 6px 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: transform .15s, border-color .15s;
+    }
+    .unit-opt:hover { transform: scale(1.08); border-color: var(--purple); }
+    .unit-opt .uo-num { font-size: 1rem; font-weight: 800; color: var(--dark); }
+    .unit-opt .uo-dots { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; width: 26px; min-height: 14px; }
+    .uo-d { width: 6px; height: 6px; border-radius: 50%; background: var(--purple); }
+    .unit-opt.ok  { background: var(--green); border-color: var(--green); }
+    .unit-opt.ok .uo-num, .unit-opt.ok .uo-d { color: white; background: white; }
+    .unit-opt.bad { background: var(--red); border-color: var(--red); }
+    .unit-opt.bad .uo-num, .unit-opt.bad .uo-d { color: white; background: rgba(255,255,255,0.7); }
+    .unit-opt.reveal { background: var(--green); border-color: var(--green); }
+    .unit-opt.reveal .uo-num, .unit-opt.reveal .uo-d { color: white; background: white; }
+    .unit-opt:disabled { pointer-events: none; }
+
+    /* feedback */
+    .feedback { min-height: 2rem; display: flex; align-items: center; justify-content: center; margin-top: 4px; }
+    .fb-text { font-size: 1.1rem; font-weight: 800; opacity: 0; transition: opacity .2s; }
+    .fb-text.show { opacity: 1; }
+    .fb-text.hit  { color: var(--green); }
+    .fb-text.miss { color: var(--red); }
+
+    /* confetti */
+    .confetti-wrap { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .cp { position: absolute; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
+
+    /* ══ END ══ */
+    .end-emoji { font-size: 4rem; margin-bottom: 12px; display: block; text-align: center; }
+    .end-title { font-size: 2rem; font-weight: 900; color: var(--dark); text-align: center; margin-bottom: 6px; }
+    .end-msg   { font-size: 1rem; color: var(--teal); font-weight: 700; text-align: center; margin-bottom: 24px; }
+
+    .score-card { background: var(--white); border-radius: 22px; padding: 24px 32px; box-shadow: var(--shadow); text-align: center; margin-bottom: 20px; width: 100%; }
+    .score-big  { font-size: 4rem; font-weight: 900; color: var(--teal); line-height: 1; }
+    .score-lbl  { font-size: 0.95rem; color: var(--muted); margin-top: 4px; }
+    .result-grid { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+    .rg-item { background: var(--bg); border-radius: 12px; padding: 10px 14px; text-align: center; min-width: 56px; }
+    .rg-num { font-size: 1.2rem; font-weight: 900; color: var(--dark); }
+    .rg-stars { font-size: 0.8rem; }
+
+    .teacher-note { background: #FFFBEC; border: 2px dashed var(--yellow); border-radius: 16px; padding: 18px 22px; margin-bottom: 24px; width: 100%; }
+    .tn-title { font-size: 0.78rem; font-weight: 700; color: #C8A800; letter-spacing: .06em; margin-bottom: 8px; }
+    .tn-body  { font-size: 0.95rem; color: var(--text); line-height: 1.65; }
+
+    .end-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .end-btn { padding: 13px 28px; border: none; border-radius: 100px; font-family: var(--font); font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; transition: transform .15s; }
+    .end-btn:hover { transform: scale(1.05); }
+    .end-btn.primary   { background: var(--teal); color: white; box-shadow: 0 4px 18px rgba(43,191,191,0.35); }
+    .end-btn.secondary { background: var(--white); color: var(--dark); box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+<div class="confetti-wrap" id="confetti"></div>
+
+<!-- ══ START ══ -->
+<div id="start-screen" class="screen active">
+  <div class="start-icon">🏘️</div>
+  <h1 class="start-title">רחוב <span>המספרים</span></h1>
+  <p class="start-sub">בדיקת הבנה — שיעורים 3 ו-4</p>
+  <div class="info-box">
+    <p>בכל סיבוב נראה <strong>מספר</strong> ונשאל עליו שלוש שאלות.</p>
+    <p>איפה הוא גר בציר? מי השכנים שלו? ממה הוא מורכב?</p>
+    <p>בוחרים עם <strong>לחיצה</strong> — בלי להקליד!</p>
+  </div>
+  <button class="start-btn" onclick="startGame()">בואו נתחיל! ▶</button>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="game-screen" class="screen">
+  <div class="progress-row">
+    <div class="progress-dots" id="pdots"></div>
+    <div class="progress-label" id="plabel"></div>
+  </div>
+
+  <div class="num-hero">
+    <div class="num-label">המספר שלנו</div>
+    <div class="num-big" id="num-display">7</div>
+    <div class="num-dots" id="num-dots"></div>
+  </div>
+
+  <div class="q-card" id="q-card"></div>
+
+  <div class="feedback">
+    <span class="fb-text" id="fb"></span>
+  </div>
+</div>
+
+<!-- ══ END ══ -->
+<div id="end-screen" class="screen">
+  <span class="end-emoji" id="end-emoji">🏆</span>
+  <h1 class="end-title" id="end-title">כל הכבוד!</h1>
+  <p class="end-msg"  id="end-msg"></p>
+  <div class="score-card">
+    <div class="score-big" id="end-score">0</div>
+    <div class="score-lbl">מתוך <span id="end-total">0</span> נקודות</div>
+    <div class="result-grid" id="result-grid"></div>
+  </div>
+  <div class="teacher-note">
+    <div class="tn-title">📋 הערה למורה</div>
+    <p class="tn-body" id="tn-body"></p>
+  </div>
+  <div class="end-btns">
+    <button class="end-btn primary"   onclick="startGame()">🔄 שחק שוב</button>
+    <a      class="end-btn secondary" href="index.html">← חזרה לאתר</a>
+  </div>
+</div>
+
+<script>
+  /* ─── data ─── */
+  const POOL = [2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18,19];
+  const ROUND_COUNT = 7;
+
+  /* ─── state ─── */
+  let nums = [], numIdx = 0, qPhase = 0;
+  let score = 0, maxScore = 0;
+  let results = []; // [{num, q:[true/false, ...]}]
+  let neighborStep = 0; // 0=before, 1=after
+  let neighborBeforeOk = false;
+  let answered = false;
+
+  /* ─── helpers ─── */
+  function shuffle(a) {
+    const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b;
+  }
+  function screen(id) {
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+  function fb(text, type) {
+    const el = document.getElementById('fb');
+    el.textContent = text;
+    el.className = 'fb-text show ' + type;
+  }
+  function clearFb() {
+    const el = document.getElementById('fb');
+    el.className = 'fb-text';
+    el.textContent = '';
+  }
+  function confetti() {
+    const wrap = document.getElementById('confetti');
+    const cols = ['#F7882F','#52C97E','#F9C937','#9B84EC','#2BBFBF','#F06292'];
+    for(let i=0;i<40;i++){
+      const el=document.createElement('div'); el.className='cp';
+      el.style.cssText=`left:${Math.random()*100}%;top:-10px;width:${7+Math.random()*7}px;height:${7+Math.random()*7}px;background:${cols[Math.floor(Math.random()*cols.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${1.2+Math.random()*1.4}s;animation-delay:${Math.random()*0.3}s;`;
+      wrap.appendChild(el); setTimeout(()=>el.remove(),2800);
+    }
+  }
+
+  /* ─── start ─── */
+  function startGame() {
+    nums = shuffle(POOL).slice(0, ROUND_COUNT);
+    numIdx = 0; score = 0; maxScore = ROUND_COUNT * 3; results = [];
+    screen('game-screen');
+    renderRound();
+  }
+
+  /* ─── render round ─── */
+  function renderRound() {
+    qPhase = 0; neighborStep = 0; neighborBeforeOk = false; clearFb();
+    const n = nums[numIdx];
+    results.push({ num: n, q: [] });
+
+    // progress dots
+    document.getElementById('pdots').innerHTML = nums.map((_,i)=>{
+      let cls='pdot'; if(i<numIdx) cls+=' done'; if(i===numIdx) cls+=' current';
+      return `<div class="${cls}"></div>`;
+    }).join('');
+    document.getElementById('plabel').textContent = `${numIdx+1} / ${ROUND_COUNT}`;
+
+    // hero
+    document.getElementById('num-display').textContent = n;
+    const dots = document.getElementById('num-dots');
+    dots.innerHTML = Array.from({length:n},(_,i)=>`<div class="ndot filled"></div>`).join('');
+
+    renderQuestion();
+  }
+
+  /* ─── render question ─── */
+  function renderQuestion() {
+    answered = false; clearFb();
+    const n = nums[numIdx];
+    if      (qPhase === 0) renderNumberLine(n);
+    else if (qPhase === 1) renderNeighbors(n);
+    else                   renderComposition(n);
+  }
+
+  /* ─── Q1: number line ─── */
+  function renderNumberLine(n) {
+    const card = document.getElementById('q-card');
+    card.innerHTML = `
+      <div class="q-title">🛣️ איפה אני גר בציר?</div>
+      <div class="q-sub">לחץ על המספר הנכון</div>
+      <div class="numline-wrap"><div class="numline" id="nl"></div></div>
+    `;
+    const nl = document.getElementById('nl');
+    for(let i=0;i<=20;i++){
+      const isMile = i%5===0;
+      const item = document.createElement('div'); item.className='nl-item';
+      const circle = document.createElement('div');
+      circle.className = 'nl-circle' + (isMile?' milestone':'');
+      circle.textContent = isMile ? String(i) : i;
+      circle.style.color = isMile ? '' : 'transparent';
+      circle.addEventListener('click', () => handleNL(circle, i, n));
+      const tick = document.createElement('div'); tick.className='nl-tick'+(isMile?' milestone':'');
+      item.appendChild(circle); item.appendChild(tick);
+      nl.appendChild(item);
+    }
+  }
+  function handleNL(circle, clicked, n) {
+    if(answered) return; answered=true;
+    document.querySelectorAll('.nl-circle').forEach(c=>{c.style.pointerEvents='none';c.style.color='';});
+    if(clicked===n){
+      circle.classList.add('selected-ok'); fb('✓ נכון! 🌟','hit'); score++; results[numIdx].q.push(true);
+    } else {
+      circle.classList.add('selected-bad'); fb(`✗ המספר ${n} גר כאן ↓`,'miss'); results[numIdx].q.push(false);
+      setTimeout(()=>{
+        document.querySelectorAll('.nl-circle').forEach((c,i)=>{ if(i===n) c.classList.add('correct-reveal'); });
+      },300);
+    }
+    setTimeout(()=>{ qPhase=1; renderQuestion(); }, 1600);
+  }
+
+  /* ─── Q2: neighbors ─── */
+  function renderNeighbors(n) {
+    neighborStep = 0; neighborBeforeOk = false;
+    drawNeighborUI(n);
+  }
+  function drawNeighborUI(n) {
+    const card = document.getElementById('q-card');
+    const step = neighborStep; // 0=before, 1=after
+    const target = step===0 ? n-1 : n+1;
+    const label  = step===0 ? 'מי גר לפניי?' : 'מי גר אחריי?';
+    const arrow  = step===0 ? '←' : '→';
+
+    // distractors: 3 wrong neighbors
+    let wrong = [];
+    for(let d=-3;d<=3;d++){
+      const v=target+d;
+      if(v!==target && v>=0 && v<=20) wrong.push(v);
+    }
+    wrong = shuffle(wrong).slice(0,3);
+    const opts = shuffle([target,...wrong]);
+
+    // house svgs
+    const beforeNum = step===0 ? '?' : (neighborBeforeOk ? n-1 : '?');
+    const afterNum  = step===1 ? '?' : '?';
+
+    card.innerHTML = `
+      <div class="q-title">🏘️ ${label}</div>
+      <div class="q-sub">בחר את השכן ה${step===0?'קודם':'הבא'} ${arrow}</div>
+      <div class="neighbor-houses">
+        <div class="nb-house">
+          ${housesvg('#9B84EC', step===0 ? '?' : String(n-1))}
+          <div class="nb-house-label${step===0?' active':''}">לפני</div>
+        </div>
+        <div class="nb-house">
+          ${housesvg('#2BBFBF', String(n))}
+          <div class="nb-house-label">אני</div>
+        </div>
+        <div class="nb-house">
+          ${housesvg('#F7882F', step===1 ? '?' : '?')}
+          <div class="nb-house-label${step===1?' active':''}">אחרי</div>
+        </div>
+      </div>
+      <div class="neighbor-chips" id="chips">
+        ${opts.map(v=>`<div class="chip" onclick="handleNeighbor(this,${v},${target},${n})">${v}</div>`).join('')}
+      </div>
+    `;
+  }
+  function housesvg(color, num) {
+    return `
+      <div class="nb-house-icon">
+        <svg width="68" height="72" viewBox="0 0 68 72" fill="none">
+          <polygon points="34,4 64,28 4,28" fill="${color}"/>
+          <rect x="6" y="26" width="56" height="40" rx="4" fill="${color}" opacity="0.6"/>
+          <rect x="25" y="40" width="18" height="26" rx="3" fill="white" opacity="0.45"/>
+        </svg>
+        <div class="nb-house-number">${num}</div>
+      </div>`;
+  }
+  function handleNeighbor(chip, clicked, target, n) {
+    if(answered) return; answered=true;
+    document.querySelectorAll('.chip').forEach(c=>c.style.pointerEvents='none');
+    const ok = clicked===target;
+    chip.classList.add(ok?'ok':'bad');
+    if(!ok) {
+      document.querySelectorAll('.chip').forEach(c=>{ if(parseInt(c.textContent)===target) c.classList.add('reveal'); });
+    }
+    if(neighborStep===0) {
+      neighborBeforeOk = ok;
+      fb(ok?'✓ נכון!':'✗ השכן שלפני הוא '+target, ok?'hit':'miss');
+      setTimeout(()=>{
+        answered=false; clearFb();
+        neighborStep=1;
+        drawNeighborUI(n);
+      },1200);
+    } else {
+      const bothOk = neighborBeforeOk && ok;
+      if(bothOk){ score++; results[numIdx].q.push(true); }
+      else { results[numIdx].q.push(false); }
+      fb(ok?'✓ נכון! 🌟':'✗ השכן שאחרי הוא '+target, ok?'hit':'miss');
+      setTimeout(()=>{ qPhase=2; renderQuestion(); },1500);
+    }
+  }
+
+  /* ─── Q3: composition ─── */
+  function renderComposition(n) {
+    const tens  = Math.floor(n/10);
+    const units = n % 10;
+    const card  = document.getElementById('q-card');
+
+    // build tens visual
+    let tensBlocks = '';
+    for(let t=0;t<tens;t++){
+      tensBlocks += `<div class="tens-block">${Array(10).fill('<div class="tb-dot"></div>').join('')}</div>`;
+    }
+    if(!tensBlocks) tensBlocks = `<div style="font-size:1.6rem;color:#ccc">—</div>`;
+
+    // unit options 0-9
+    const unitOpts = Array.from({length:10},(_,i)=>{
+      const dots = Array.from({length:i},()=>`<div class="uo-d"></div>`).join('');
+      return `<div class="unit-opt" onclick="handleComp(this,${i},${units})">
+        <div class="uo-num">${i}</div>
+        <div class="uo-dots">${dots}</div>
+      </div>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="q-title">📦 ממה אני מורכב?</div>
+      <div class="q-sub">כמה יחידות יש לי מעבר לעשרות?</div>
+      <div class="comp-row">
+        <div class="comp-box">
+          <div class="comp-box-label">עשרות (${tens})</div>
+          <div class="tens-blocks">${tensBlocks}</div>
+        </div>
+        <div class="comp-box" style="flex:2">
+          <div class="comp-box-label">יחידות — לחץ!</div>
+          <div class="units-picker">${unitOpts}</div>
+        </div>
+      </div>
+    `;
+  }
+  function handleComp(el, clicked, units) {
+    if(answered) return; answered=true;
+    document.querySelectorAll('.unit-opt').forEach(u=>u.style.pointerEvents='none');
+    const ok = clicked===units;
+    el.classList.add(ok?'ok':'bad');
+    if(!ok) document.querySelectorAll('.unit-opt').forEach((u,i)=>{ if(i===units) u.classList.add('reveal'); });
+    if(ok){ score++; results[numIdx].q.push(true); fb('✓ נכון! 🌟','hit'); }
+    else  { results[numIdx].q.push(false); fb(`✗ יש לי ${units} יחידות`,'miss'); }
+    if(ok && numIdx===nums.length-1) confetti();
+    setTimeout(()=>{
+      numIdx++;
+      if(numIdx < nums.length) renderRound(); else showEnd();
+    }, 1500);
+  }
+
+  /* ─── end ─── */
+  function showEnd() {
+    const pct = score / maxScore;
+    let emoji, title, msg, note;
+    if(pct>=0.85)     { emoji='🏆'; title='מדהים!';        msg='רחוב המספרים ירד לגמרי!';        note='אופיר שולט בציר ובמשפחות המספרים — מוכן להמשיך לשיעור 5.'; }
+    else if(pct>=0.65){ emoji='🌟'; title='כל הכבוד!';     msg='כמעט מושלם — עוד קצת';           note='רוב החומר ירד. כדאי לחזור על הרכב המספרים (עשרות+יחידות) לפני שממשיכים.'; }
+    else if(pct>=0.45){ emoji='💪'; title='בדרך הנכונה!';  msg='יש עוד מה לחזק';                 note='כדאי לשהות עוד שיעור על ציר המספרים ומשפחות העשרות. הלגו והציר הפיזי יעזרו.'; }
+    else              { emoji='🔁'; title='נחזור על זה';   msg='שיעורים 3-4 צריכים עוד זמן';    note='מוקדם מדי להמשיך — שווה לחזור על שיעורים 3-4 עם תנועה פיזית על ציר הרצפה.'; }
+
+    document.getElementById('end-emoji').textContent = emoji;
+    document.getElementById('end-title').textContent = title;
+    document.getElementById('end-msg').textContent   = msg;
+    document.getElementById('end-score').textContent = score;
+    document.getElementById('end-total').textContent = maxScore;
+    document.getElementById('tn-body').textContent   = note;
+
+    // per-number result
+    document.getElementById('result-grid').innerHTML = results.map(r=>{
+      const stars = r.q.filter(Boolean).length;
+      const total = r.q.length;
+      const icons = ['⭐','⭐','⭐'].map((s,i)=>i<stars?s:'☆').join('');
+      return `<div class="rg-item"><div class="rg-num">${r.num}</div><div class="rg-stars">${icons}</div></div>`;
+    }).join('');
+
+    if(pct>=0.85) confetti();
+    screen('end-screen');
+  }
+</script>
+</body>
+</html>
